@@ -44,12 +44,7 @@ export const PROJECT_CHILD_ROUTES: Routes = [
   {
     path: 'tasks',
     component: ProjectTaskPageComponent,
-    data: { page: 'project-tasks', viewMode: 'list' },
-  },
-  {
-    path: 'board',
-    component: ProjectTaskPageComponent,
-    data: { page: 'project-tasks', viewMode: 'board' },
+    data: { page: 'project-tasks' },
   },
   ...SHARED_CONTEXT_ROUTES,
 ];

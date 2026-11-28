@@ -37,10 +37,10 @@
   @include mq(xs, max) {
     align-items: stretch;
 
-    board-panel {
-      flex-basis: 100%;
-      min-width: 100%;
-    }
+    // Phones keep the board's horizontal scroll: every column stays in the row
+    // and the user scrolls sideways. Sizing a column to 100% here stacked the
+    // columns into one tall list and broke the list layout, so the panels keep
+    // their base width on phones too (D-09 follow-up).
   }
 }
 
@@ -48,7 +48,10 @@
 // remaining available board height.
 :host:has(> .mobile-panel-tabs) {
   @include mq(xs, max) {
-    flex-wrap: wrap;
+    // The base `:host` pins `flex-wrap: nowrap !important` for the board's
+    // sideways scroll; with the tab bar in the same flex row the column was
+    // pushed off-screen (x = viewport width). The tabs need their own row.
+    flex-wrap: wrap !important;
   }
 }
 
@@ -127,15 +130,34 @@
 }
 
 // Sections of one list: as tall as their rows, not equal grid rows.
+// The base `:host` sets `flex-direction: row !important` and each `board-panel`
+// `flex: 0 0 300px !important` for the board's horizontal scroll, so the list
+// layout has to win with the same `!important` — otherwise the sections stay
+// side by side and the view looks like a board in both modes.
 :host(.isListLayout) {
-  flex-direction: column;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
   align-content: start;
+  align-items: stretch !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  // The board keeps `max-height: 100%` to scroll its columns sideways; a list
+  // must not be capped to one screen height or the sections below the first
+  // one are unreachable without dragging.
+  max-height: none !important;
+  min-height: 0 !important;
+  height: auto !important;
+  // A list scrolls vertically, so it must not keep the board's pan-y steal.
+  touch-action: pan-y !important;
   // Flat sections have no lines at their edges; space separates them.
   row-gap: var(--s2);
 
   board-panel {
-    flex: 0 0 auto;
-    width: 100%;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
   }
 }
 
