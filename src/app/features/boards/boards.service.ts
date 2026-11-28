@@ -8,6 +8,7 @@ import { selectAllBoards } from './store/boards.selectors';
 import { BoardsActions } from './store/boards.actions';
 import {
   BoardCfg,
+  BoardPanelCfg,
   BoardPanelCfgScheduledState,
   BoardPanelCfgTaskDoneState,
   BoardPanelCfgTaskTypeFilter,
@@ -85,7 +86,7 @@ export class BoardsService {
       title: string,
       taskDoneState: BoardPanelCfgTaskDoneState,
       scheduledState: BoardPanelCfgScheduledState,
-    ) => ({
+    ): BoardPanelCfg => ({
       id,
       title,
       taskIds: [],
