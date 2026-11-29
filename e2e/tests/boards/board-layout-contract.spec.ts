@@ -77,7 +77,7 @@ const readGeometry = (page: Page): Promise<BoardGeometry> =>
     };
   });
 
-/** Opens the Kanban board and clears the tag callout that blocks the columns. */
+/** Opens the Kanban board and clears the tag callout that covers the columns. */
 const openBoard = async (page: Page): Promise<void> => {
   await page.goto('/#/boards/KANBAN_DEFAULT');
   const createTag = page.getByRole('button', { name: /Create.*Tag/i });
@@ -87,25 +87,32 @@ const openBoard = async (page: Page): Promise<void> => {
   await expect(page.locator('board-panel').first()).toBeVisible();
 };
 
+const isListLayout = (page: Page): Promise<boolean> =>
+  page.evaluate(() => !!document.querySelector('board.isListLayout'));
+
 const setLayout = async (page: Page, layout: 'list' | 'board'): Promise<void> => {
-  const already = await page.evaluate(
-    () => !!document.querySelector('board.isListLayout'),
-  );
-  if ((layout === 'list') === already) return;
+  if ((await isListLayout(page)) === (layout === 'list')) return;
 
   const titleBarButton = page.locator('button.view-layout-btn');
   if (await titleBarButton.count()) {
     await titleBarButton.first().click();
-    return;
+  } else {
+    await page
+      .locator('button[aria-label="Другие действия"], button[aria-label="More actions"]')
+      .first()
+      .click();
+    await page
+      .locator('.mat-mdc-menu-item')
+      .filter({ hasText: /Показать как|Show as/i })
+      .first()
+      .click();
   }
 
-  // Phones keep the layout switch in the view's ⋮ menu.
-  await page.locator('button[aria-label="Другие действия"], button[aria-label="More actions"]').first().click();
-  await page
-    .locator('.mat-mdc-menu-item')
-    .filter({ hasText: /Показать как|Show as/i })
-    .first()
-    .click();
+  await page.waitForFunction(
+    (wantList) => !!document.querySelector('board.isListLayout') === wantList,
+    layout === 'list',
+  );
+  await page.waitForTimeout(500);
 };
 
 /** Every column of a list must sit under the previous one on the same x. */
@@ -135,14 +142,16 @@ const expectInRow = (geometry: BoardGeometry): void => {
 test.describe('Board layout contract', () => {
   for (const viewport of VIEWPORTS) {
     test(`list layout stacks its sections at ${viewport.name}`, async ({ page }) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openBoard(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.waitForTimeout(800);
       await setLayout(page, 'list');
+      await page.waitForTimeout(800);
 
       const geometry = await readGeometry(page);
 
       expect(geometry.isListLayout).toBe(true);
-      expect(geometry.rowsComponents, 'list layout renders rows, not cards').toBe(
+      expect(geometry.rowsComponents, 'list renders rows, not cards').toBe(
         geometry.panels.length,
       );
       expect(geometry.cardsComponents).toBe(0);
@@ -156,9 +165,11 @@ test.describe('Board layout contract', () => {
     test(`board layout keeps its columns in one row at ${viewport.name}`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openBoard(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.waitForTimeout(800);
       await setLayout(page, 'board');
+      await page.waitForTimeout(800);
 
       const geometry = await readGeometry(page);
 
@@ -169,15 +180,16 @@ test.describe('Board layout contract', () => {
     });
   }
 
-  test('a stacked list can be scrolled down to its last section on a phone', async ({
+  test('a stacked list scrolls down to its last section on a phone', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
     await openBoard(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
     await setLayout(page, 'list');
+    await page.waitForTimeout(800);
 
-    const before = await readGeometry(page);
-    expectStacked(before);
+    expectStacked(await readGeometry(page));
 
     const reachable = await page.evaluate(async () => {
       const host = document.querySelector('board') as HTMLElement | null;
@@ -202,10 +214,14 @@ test.describe('Board layout contract', () => {
     ).toBe(true);
   });
 
-  test('a tabbed board keeps its only column on screen on a phone', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test('a tabbed board keeps its only column on screen on a phone', async ({
+    page,
+  }) => {
     await openBoard(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
     await setLayout(page, 'board');
+    await page.waitForTimeout(800);
 
     const geometry = await readGeometry(page);
 

@@ -61,32 +61,44 @@ board-panel {
 **Задача:** убрать `!important` из базового правила и сделать переопределения
 специфичнее (класс вместо `!important`). Ориентир — около 10 правил.
 
-### 2. Создать `CONVENTIONS.md`
+### 2. `CONVENTIONS.md` — создан
 
-Файл упоминается как обязательный в `DONE_FOR_AI.md`, но **не существует**.
-Минимально записать:
+См. файл в корне репозитория. Записаны правила: парный `!important`,
+проверка обоих брейкпоинтов, «не гадать по коду — измерять», Node через `fnm`,
+`http.sslBackend=openssl`, страховочные ветки.
 
-> **CSS: `!important` в базовом правиле обязан иметь `!important`
-> в каждом переопределении.**
->
-> **Перед правкой стилей доски — прогнать тест раскладки**
-> (`e2e/tests/boards/board-layout-contract.spec.ts`).
+### 3. Тест раскладки — ПРОГНАН, 10 passed
 
-### 3. Тест раскладки написан, но не запускался
+`e2e/tests/boards/board-layout-contract.spec.ts` — 10 тестов, **все зелёные**
+(2.3 мин при `--workers=1`).
 
-`e2e/tests/boards/board-layout-contract.spec.ts` — 9 тестов: геометрия обоих
-режимов на 1440 / 1024 / 768 / 390, доступность последней секции скроллом,
-вкладки + одна колонка на телефоне.
-
-**Тест ни разу не прогонялся** (typecheck был прерван). Незапущенный тест
-хуже отсутствующего: он создаёт ложное чувство защиты.
+**Как запускать (важно):**
 
 ```powershell
-npx tsc --noEmit -p e2e/tsconfig.json
-npx playwright test --config e2e/playwright.config.ts e2e/tests/boards/board-layout-contract.spec.ts
+# 1. dev-сервер на Node 22 (иначе тест не найдёт приложение)
+$nodeDir = "$env:APPDATA\fnm\node-versions\v22.23.3\installation"
+$env:PATH = "$nodeDir;" + $env:PATH
+npm run startFrontend          # дождаться "Watch mode enabled"
+
+# 2. тест
+$env:E2E_BASE_URL = "http://localhost:4200"
+npx playwright test --config e2e/playwright.config.ts --project=chromium `
+  e2e/tests/boards/board-layout-contract.spec.ts --workers=1
 ```
 
-Если красный — починить до любой следующей правки стилей.
+**Без `--workers=1` упадёт.** При трёх воркерах dev-сервер Angular в
+watch-режиме не успевает отдать страницу за 30 секунд, и тесты падают с
+`page.goto: Timeout 30000ms exceeded`. Это не баг тестов: так же падает
+**чужой** `e2e/tests/boards/board-keyboard-navigation.spec.ts`. Сам по себе
+сервер быстрый (0.1 с), проблема именно в параллельной нагрузке.
+
+Браузеры Playwright скачаны (`npx playwright install chromium`,
+`chromium_headless_shell-1228`); конфиг по умолчанию ждёт порт **4242**, поэтому
+`E2E_BASE_URL` обязателен, если приложение поднято на 4200.
+
+Проверка типов самого теста: `npx tsc --noEmit -p e2e/tsconfig.json` — в нашем
+файле ошибок нет. В чужих e2e-спеках ошибок хватает (`__e2eTestHelpers`,
+`Promise<Disposable>`), они были до нас и к доскам не относятся.
 
 ### 4. `CHROME_BIN` не задан постоянно
 
