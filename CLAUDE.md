@@ -1,8 +1,14 @@
-# CLAUDE.md — Super Productivity
+# CLAUDE.md — SP (Super Productivity)
 
-Правила для ИИ-ассистента при работе в этой папке.
-Скопировано из `C:\work\VacuumCastingProject\CLAUDE.md` — там проект ENLIT,
-здесь — Super Productivity. Держим правила согласованными.
+**Проект: SP (Super Productivity).** Правила для ИИ-ассистента при работе
+в папке `C:\Users\radif\super-productivity` (форк, исходники).
+
+> **Не путать с ENLIT.** Есть второй похожий файл
+> `C:\work\VacuumCastingProject\CLAUDE.md` — это **ENLIT** (вакуумное литьё,
+> `check_book.py`, `tools\checks`), другой проект и другие правила.
+> С 02.12.2026 файла два, машины две (рабочий ПК и ноутбук), и записи
+> «проверено» не переносятся между ними. Всё, что ниже, относится к **SP**,
+> если не сказано иное.
 
 ## Язык
 
@@ -89,7 +95,11 @@ Super Productivity — десктопное приложение учёта вр
 4. Ключи DSH живут в `C:\Users\radif\.dsh\.credentials.yaml` (`refs:` →
    `DEEPSEEK_OFFICIAL1_API_KEY`, `FREEMODEL_PAID_API_KEY`).
 
-## Подводные камни этой машины (проверено)
+## Подводные камни (проверено)
+
+Записи ниже набраны **на ноутбуке** (`i5-4200U`, GT 720M), если не сказано
+иначе. Машины две — рабочий ПК и ноутбук; **запись «проверено» не
+переносится с одной на другую**.
 
 - **`C:\work` — НЕ корень всех проектов.** `VacuumCastingProject` лежит в
   `C:\work\`, а `work_clock` — в `C:\work_clock` (отдельно).
@@ -109,8 +119,12 @@ Super Productivity — десктопное приложение учёта вр
   ```powershell
   git config --local http.sslBackend openssl
   ```
-  **`curl.exe` при этом работает нормально** — проверено 29.11.2026: отдаёт
-  `HTTP 200` и скачивает файлы. Не путать сбои git и curl: лечится только git.
+  **`curl.exe` — разное поведение на машинах.** На ноутбуке (проверено
+  02.12.2026) curl не работает вообще: `curl: (35) schannel:
+  AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030E)`,
+  `HTTP 000` даже для `https://github.com`, даже с `-k`. На рабочем ПК
+  29.11.2026 curl отдавал `HTTP 200`. Для HTTP-проверок на ноутбуке —
+  `node`-скрипт с `https.get` и `NODE_USE_ENV_PROXY=0`, не curl.
 - **Кириллица через PowerShell в дочерний процесс** приходит как `??????`:
   `ConvertTo-Json` + `Invoke-RestMethod` ломают UTF-8. Для запросов с русским
   текстом — писать скрипт файлом в UTF-8 и запускать `node script.js`.
