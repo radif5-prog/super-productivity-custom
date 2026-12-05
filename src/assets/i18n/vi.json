@@ -1782,6 +1782,7 @@
         "ATTACHMENTS": "Đính kèm ({{nr}})",
         "COMPLETED_ON": "Hoàn thành lúc",
         "CREATED_ON": "Tạo lúc",
+        "DATE_AND_REMINDER": "Ngày và nhắc nhở",
         "DEADLINE": "Hạn chót",
         "DEADLINE_DUE_BY": "Hạn đến",
         "DEADLINE_OVERDUE": "Quá hạn!",

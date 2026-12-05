@@ -440,8 +440,8 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
 
   /**
    * The chip doubles as the panel's only way to set a date — the body's schedule
-   * row was removed — so without a date it reads as a call to action instead of
-   * disappearing.
+   * row was removed — so without a date it names what the dialog holds instead
+   * of disappearing.
    */
   headerDueChipLabel = computed(() => {
     if (this.hasHeaderDueDate()) {
@@ -450,7 +450,7 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
     if (this.isHeaderRepeat()) {
       return this.repeatCfgLabel() || '';
     }
-    return this._translateService.instant(T.F.TASK.ADDITIONAL_INFO.SCHEDULE_TASK);
+    return this._translateService.instant(T.F.TASK.ADDITIONAL_INFO.DATE_AND_REMINDER);
   });
 
   headerDueChipIcon = computed(() => {

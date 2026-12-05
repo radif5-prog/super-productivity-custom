@@ -1755,6 +1755,7 @@
         "ADD_SUB_TASK": "Lisää alitehtävä",
         "ATTACHMENTS": "Liitteet ({{nr}})",
         "CHECKLIST": "Tarkistuslista",
+        "DATE_AND_REMINDER": "Päivämäärä ja muistutus",
         "DEADLINE": "Määräaika",
         "DUE": "Suunniteltu",
         "LOCAL_ATTACHMENTS": "Paikalliset liitteet",

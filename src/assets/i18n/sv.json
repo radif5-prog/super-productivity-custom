@@ -1758,6 +1758,7 @@
         "ATTACHMENTS": "Bilagor ({{nr}})",
         "COMPLETED_ON": "Slutförd den",
         "CREATED_ON": "Skapad den",
+        "DATE_AND_REMINDER": "Datum och påminnelse",
         "DEADLINE": "Deadline",
         "DEADLINE_DUE_BY": "Förfaller senast",
         "DEADLINE_OVERDUE": "Försenad!",

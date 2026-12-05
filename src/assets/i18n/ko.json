@@ -1755,6 +1755,7 @@
         "CHECKLIST": "체크리스트",
         "COMPLETED_ON": "완료 날짜",
         "CREATED_ON": "생성 날짜",
+        "DATE_AND_REMINDER": "날짜 및 알림",
         "DEADLINE": "마감일",
         "DEADLINE_DUE_BY": "기한",
         "DEADLINE_OVERDUE": "기한 초과!",

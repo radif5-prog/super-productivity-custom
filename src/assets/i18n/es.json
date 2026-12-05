@@ -1779,6 +1779,7 @@
         "ATTACHMENTS": "Adjuntos ({{nr}})",
         "COMPLETED_ON": "Completado el",
         "CREATED_ON": "Creado el",
+        "DATE_AND_REMINDER": "Fecha y recordatorio",
         "DEADLINE": "Fecha límite",
         "DUE": "Planificada para",
         "LOCAL_ATTACHMENTS": "Adjuntos Locales",

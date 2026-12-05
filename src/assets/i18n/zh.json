@@ -1756,6 +1756,7 @@
         "ATTACHMENTS": "附件（{{nr}}）",
         "COMPLETED_ON": "完成于",
         "CREATED_ON": "创建于",
+        "DATE_AND_REMINDER": "日期和提醒",
         "DEADLINE": "截止日期",
         "DEADLINE_DUE_BY": "到期日",
         "DEADLINE_OVERDUE": "已逾期！",

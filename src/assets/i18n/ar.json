@@ -1765,6 +1765,7 @@
         "TITLE_PLACEHOLDER": "أدخل عنوانا",
         "COMPLETED_ON": "اكتمل في",
         "CREATED_ON": "أُنشئ في",
+        "DATE_AND_REMINDER": "التاريخ والتذكير",
         "DEADLINE": "الموعد النهائي",
         "DEADLINE_DUE_BY": "مستحق بحلول",
         "DEADLINE_OVERDUE": "متأخر",

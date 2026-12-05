@@ -1776,6 +1776,7 @@
         "ATTACHMENTS": "Anhänge {{nr}}",
         "COMPLETED_ON": "Abgeschlossen am",
         "CREATED_ON": "Erstellt am",
+        "DATE_AND_REMINDER": "Datum und Erinnerung",
         "DEADLINE": "Frist",
         "DEADLINE_DUE_BY": "Fällig bis",
         "DEADLINE_OVERDUE": "Überfällig!",

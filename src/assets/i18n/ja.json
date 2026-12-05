@@ -1762,6 +1762,7 @@
         "TITLE_PLACEHOLDER": "タイトルを入力",
         "COMPLETED_ON": "完了日",
         "CREATED_ON": "作成日",
+        "DATE_AND_REMINDER": "日付とリマインダー",
         "DEADLINE": "期限",
         "DEADLINE_DUE_BY": "期日",
         "DEADLINE_OVERDUE": "期限超過！",

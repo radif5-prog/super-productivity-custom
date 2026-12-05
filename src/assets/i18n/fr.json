@@ -1774,6 +1774,7 @@
         "ATTACHMENTS": "Pièces jointes {{nr}}",
         "COMPLETED_ON": "Terminé le",
         "CREATED_ON": "Créé le",
+        "DATE_AND_REMINDER": "Date et rappel",
         "DEADLINE": "Délai",
         "DUE": "Planifié à",
         "LOCAL_ATTACHMENTS": "Pièces jointes locales",

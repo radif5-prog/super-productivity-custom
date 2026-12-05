@@ -1767,6 +1767,7 @@
         "TITLE_PLACEHOLDER": "Skriv inn en tittel",
         "COMPLETED_ON": "Fullført den",
         "CREATED_ON": "Opprettet den",
+        "DATE_AND_REMINDER": "Dato og påminnelse",
         "DEADLINE": "Frist",
         "DEADLINE_DUE_BY": "Forfaller innen",
         "DEADLINE_OVERDUE": "Forfalt!",

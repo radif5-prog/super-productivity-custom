@@ -376,7 +376,7 @@ describe('TaskDetailPanelComponent', () => {
       const chipEl = chip();
       expect(chipEl).not.toBeNull();
       expect(chipEl!.classList).toContain('is-empty');
-      expect(chipEl!.textContent).toContain('F.TASK.ADDITIONAL_INFO.SCHEDULE_TASK');
+      expect(chipEl!.textContent).toContain('F.TASK.ADDITIONAL_INFO.DATE_AND_REMINDER');
       expect(chipEl!.querySelector('mat-icon')?.textContent?.trim()).toBe('add');
     });
 

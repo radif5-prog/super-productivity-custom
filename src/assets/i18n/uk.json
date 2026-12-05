@@ -1776,6 +1776,7 @@
         "ATTACHMENTS": "Вкладення ({{nr}})",
         "COMPLETED_ON": "Завершено",
         "CREATED_ON": "Створено",
+        "DATE_AND_REMINDER": "Дата і нагадування",
         "DEADLINE": "Дедлайн",
         "DEADLINE_DUE_BY": "Виконати до",
         "DEADLINE_OVERDUE": "Прострочено!",
