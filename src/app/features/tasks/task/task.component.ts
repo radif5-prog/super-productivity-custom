@@ -34,14 +34,9 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { DialogTimeEstimateComponent } from '../dialog-time-estimate/dialog-time-estimate.component';
 import {
-  expandFadeAnimation,
-  expandInOnlyAnimation,
-} from '../../../ui/animations/expand.ani';
-import {
   ChecklistProgress,
   getChecklistProgress,
 } from '../../markdown-checklist/get-checklist-progress';
-import { getSubTaskProgress } from '../util/get-sub-task-progress';
 import { GlobalConfigService } from '../../config/global-config.service';
 import { DoneToggleComponent } from '../../../ui/done-toggle/done-toggle.component';
 import { SwipeBlockComponent } from '../../../ui/swipe-block/swipe-block.component';
@@ -150,7 +145,6 @@ const isInteractiveTarget = (target: EventTarget | null): boolean =>
   templateUrl: './task.component.html',
   styleUrls: ['./task.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  animations: [expandInOnlyAnimation, expandFadeAnimation],
   /* eslint-disable @typescript-eslint/naming-convention*/
   host: {
     '[id]': 'taskIdWithPrefix()',
@@ -368,14 +362,6 @@ export class TaskComponent implements OnDestroy, AfterViewInit {
   checklistProgress = computed<ChecklistProgress | null>(() =>
     getChecklistProgress(this.task().notes),
   );
-
-  // Done/total badge on the toggle while sub tasks are collapsed (null = not shown). #7057
-  subTaskProgress = computed<ChecklistProgress | null>(() => {
-    const t = this.task();
-    return t._hideSubTasksMode === HideSubTasksMode.HideAll
-      ? getSubTaskProgress(t.subTasks)
-      : null;
-  });
 
   isShowRemoveFromToday = computed(() => {
     return (
@@ -1345,13 +1331,7 @@ export class TaskComponent implements OnDestroy, AfterViewInit {
     this.focusSelf();
   }
 
-  toggleSubTaskMode(): void {
-    this._taskService.toggleSubTaskMode(this.task().id, true, true);
-    this.focusSelf();
-  }
-
   isTagMenuVisible = signal(false);
-
   async editTags(): Promise<void> {
     this.isTagMenuVisible.set(true);
     setTimeout(() => {

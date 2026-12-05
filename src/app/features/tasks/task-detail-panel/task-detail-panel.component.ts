@@ -97,8 +97,9 @@ import { findNextTaskAfterSubtree } from '../../../util/find-adjacent-focusable'
 import { TaskContextMenuComponent } from '../task-context-menu/task-context-menu.component';
 import { isWontDoTask } from '../util/is-wont-do-task';
 import { dateStrToUtcDate } from '../../../util/date-str-to-utc-date';
-import { formatMonthDay } from '../../../util/format-month-day.util';
 import { getDiffInDays } from '../../../util/get-diff-in-days';
+import { getHeaderDueLabel } from './get-header-due-label';
+import { getSubTaskProgress } from '../util/get-sub-task-progress';
 
 @Component({
   selector: 'task-detail-panel',
@@ -175,10 +176,9 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
   // The detail panel hosts its own inline subtask draft input rather than
   // delegating to the <task> row that renders the parent: in the Planner (and
   // other non-list views) that row does not exist, so the delegated request was
-  // silently dropped (#8617). isSubTasksExpanded controls the sub-task section
-  // so the input is visible even when triggered while the section is collapsed.
+  // silently dropped (#8617). The sub-task section itself is always shown with
+  // its list expanded — the card leads with what the task is made of.
   readonly isAddSubtaskInputVisible = signal(false);
-  readonly isSubTasksExpanded = signal(false);
 
   // Constants
   IS_TOUCH_PRIMARY = IS_TOUCH_PRIMARY;
@@ -421,25 +421,22 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
    */
   headerDueLabel = computed(() => {
     const d = this.headerDueDate();
-    if (!d.day && !d.withTime) {
-      return '';
-    }
-    const locale = this.locale();
-    const dayParts = d.day
-      ? formatMonthDay(dateStrToUtcDate(d.day), locale)
-      : new Date(d.withTime as number).toLocaleDateString(locale, {
-          day: 'numeric',
-          month: 'short',
-        });
-    const overdueDays = this.headerOverdueDays();
-    if (overdueDays > 0) {
-      return `${dayParts}, ${overdueDays}${this._translateService.instant('G.D_SHORT')}`;
-    }
-    if (this.isPlannedForTodayDay()) {
-      return `${dayParts}, ${this._translateService.instant(T.G.TODAY_TAG_TITLE)}`;
-    }
-    return dayParts;
+    return getHeaderDueLabel({
+      dueDay: d.day,
+      dueWithTime: d.withTime,
+      overdueDays: this.headerOverdueDays(),
+      isPlannedForTodayDay: this.isPlannedForTodayDay(),
+      locale: this.locale(),
+      todayLabel: this._translateService.instant(T.G.TODAY_TAG_TITLE),
+      daySuffix: this._translateService.instant('G.D_SHORT'),
+    });
   });
+
+  /**
+   * A task that repeats without a due date still has a schedule, so the header
+   * has to show one: the recurrence label replaces the missing date there.
+   */
+  isHeaderRepeat = computed(() => !this.hasHeaderDueDate() && !!this.task().repeatCfgId);
 
   progress = computed(() => {
     const task = this.task();
@@ -464,6 +461,9 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
     return task && !task.parentId;
   });
 
+  /** Done/total sub-tasks for the section header ("Подзадачи (3) · 1/3"). */
+  subTaskProgress = computed(() => getSubTaskProgress(this.task().subTasks));
+
   showTimeEstimate = computed(() => !this.task().subTasks?.length);
 
   hasTimeData = computed(() => !!(this.task().timeSpent || this.task().timeEstimate));
@@ -474,21 +474,6 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
 
   totalAttachments = computed(() => {
     return this.issueAttachments().length + this.localAttachments().length;
-  });
-
-  showScheduleIcon = computed(() => {
-    const task = this.task();
-    if (task.dueDay) return 'today';
-    if (task.dueWithTime && !task.remindAt) return 'schedule';
-    if (task.repeatCfgId) return 'repeat';
-    return 'alarm';
-  });
-
-  scheduleLabelKey = computed(() => {
-    const task = this.task();
-    return task.dueWithTime || task.dueDay
-      ? this.T.F.TASK.ADDITIONAL_INFO.DUE
-      : this.T.F.TASK.ADDITIONAL_INFO.SCHEDULE_TASK;
   });
 
   isDeadlineOverdue = computed(() => isDeadlineOverdueFn(this.task(), getDbDateStr()));
@@ -564,11 +549,9 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
       takeUntilDestroyed(this._destroyRef),
     )
     .subscribe(() => {
-      // Don't carry a half-open subtask draft or the expanded sub-task section
-      // over to the next task (the panel component is reused across tasks,
-      // unlike per-row <task> components).
+      // Don't carry a half-open subtask draft over to the next task (the panel
+      // component is reused across tasks, unlike per-row <task> components).
       this.isAddSubtaskInputVisible.set(false);
-      this.isSubTasksExpanded.set(false);
       // Only auto-focus panel content when focus is already inside the panel,
       // to avoid stealing focus from the main task list during navigation (#6578)
       if (document.activeElement?.closest('task-detail-panel')) {
@@ -765,34 +748,8 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
     if (task._hideSubTasksMode === HideSubTasksMode.HideAll) {
       this.taskService.showSubTasks(task.id);
     }
-    const wasExpanded = this.isSubTasksExpanded();
-    this.isSubTasksExpanded.set(true);
     this.isAddSubtaskInputVisible.set(true);
-    // When already expanded the input is immediately focusable. When we just
-    // expanded it, the panel body is visibility:hidden until the expand
-    // animation finishes — onSubTasksAfterExpand() handles focus in that case.
-    if (wasExpanded) {
-      window.setTimeout(() => this.addSubtaskInput()?.focus());
-    }
-  }
-
-  onSubTasksExpandedChange(isExpanded: boolean): void {
-    this.isSubTasksExpanded.set(isExpanded);
-    // Collapsing the section only hides its content (it stays mounted), so an
-    // open draft would linger invisible: unreachable, un-dismissable, and still
-    // holding the section's focus guard. Drop it with the section instead.
-    if (!isExpanded) {
-      this.isAddSubtaskInputVisible.set(false);
-    }
-  }
-
-  onSubTasksAfterExpand(): void {
-    // Defer focus: with animations disabled Material fires afterExpand
-    // synchronously inside the same change-detection pass, before the
-    // addSubtaskInput viewChild is committed (it would be undefined here).
-    if (this.isAddSubtaskInputVisible()) {
-      window.setTimeout(() => this.addSubtaskInput()?.focus());
-    }
+    window.setTimeout(() => this.addSubtaskInput()?.focus());
   }
 
   onAddSubtaskInputClosed(reason: AddSubtaskInputCloseReason): void {

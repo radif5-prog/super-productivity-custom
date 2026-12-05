@@ -32,12 +32,12 @@ progress-bar {
   }
 }
 
-// Due-date chip above the task body (TickTick-style task card header). Sits
-// directly under the title, left-aligned, and opens the schedule dialog.
+// Due-date chip leading the task card header (TickTick-style). It sits inside
+// .task-title-wrapper, above the title row, and opens the schedule dialog.
 .header-due-date {
   display: flex;
-  padding: 0 var(--s) var(--s-half);
-  margin-top: calc(-1 * var(--s-half));
+  flex: 0 0 auto;
+  padding: var(--s) var(--s) 0;
 }
 
 .header-due-date-chip {
@@ -70,18 +70,26 @@ progress-bar {
   }
 
   &:hover {
-    background: var(--bg-light);
+    background: var(--bg-slightly-lighter);
   }
 }
 
 .task-title-wrapper {
   min-height: var(--bar-height);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   z-index: var(--z-right-panel);
   border-radius: var(--card-border-radius);
   margin: var(--s);
   border-bottom: 2px solid var(--c-primary) !important;
+
+  // The title and the overflow button share one row below the date chip.
+  .task-title-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
 
   task-title {
     padding-top: var(--s-half);
@@ -170,42 +178,6 @@ progress-bar {
   margin-left: var(--s-quarter);
 }
 
-// Merged schedule item: the due date is the primary value, the recurrence a
-// secondary line stacked beneath it (instead of competing side by side).
-.schedule-value {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--s-quarter);
-  min-width: 0;
-}
-
-.schedule-value__date,
-.schedule-value__repeat {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-quarter);
-  max-width: 100%;
-  overflow: hidden;
-
-  mat-icon {
-    flex: 0 0 auto;
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  // Let a long recurrence label (e.g. "Monthly on the first Thursday") shrink and
-  // ellipsis within the flex row (nowrap/ellipsis come from .input-item__value span).
-  > span {
-    min-width: 0;
-  }
-}
-
-.schedule-value__repeat {
-  color: var(--text-color-muted);
-}
-
 .attachment-list-panel-content-wrapper {
   padding-bottom: var(--s);
 }
@@ -216,6 +188,12 @@ progress-bar {
 
 .sub-tasks {
   --task-hover-underlay: var(--task-detail-bg);
+}
+
+.sub-tasks-progress {
+  flex: 0 0 auto;
+  margin-inline-start: var(--s-quarter);
+  color: var(--text-color-muted);
 }
 
 ::ng-deep task-detail-item {

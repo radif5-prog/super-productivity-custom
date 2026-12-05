@@ -1,5 +1,6 @@
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ComponentRef, NO_ERRORS_SCHEMA, signal, WritableSignal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { EMPTY, of } from 'rxjs';
 import { TaskDetailPanelComponent } from './task-detail-panel.component';
 import { ClipboardImageService } from '../../../core/clipboard-image/clipboard-image.service';
@@ -19,6 +20,11 @@ import { MarkdownModule } from 'ngx-markdown';
 import { DEFAULT_TASK, TaskDetailTargetPanel, TaskWithSubTasks } from '../task.model';
 import { TaskDetailItemComponent } from './task-additional-info-item/task-detail-item.component';
 import { TaskContextMenuComponent } from '../task-context-menu/task-context-menu.component';
+import { DialogScheduleTaskComponent } from '../../planner/dialog-schedule-task/dialog-schedule-task.component';
+import { getDbDateStr } from '../../../util/get-db-date-str';
+import { dateStrToUtcDate } from '../../../util/date-str-to-utc-date';
+import { formatMonthDay } from '../../../util/format-month-day.util';
+import { DateTimeLocales } from '../../../core/locale.constants';
 
 const MOCK_TASK: TaskWithSubTasks = {
   ...(DEFAULT_TASK as TaskWithSubTasks),
@@ -312,31 +318,63 @@ describe('TaskDetailPanelComponent', () => {
     });
   });
 
-  describe('showScheduleIcon (merged schedule + recurrence item)', () => {
-    it("returns 'today' when a due day is set", () => {
-      componentRef.setInput('task', {
-        ...MOCK_TASK,
-        dueDay: '2026-05-26',
-        dueWithTime: undefined,
-        repeatCfgId: undefined,
-      });
+  describe('header due date chip', () => {
+    const plusDays = (days: number): string => {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return getDbDateStr(d);
+    };
+
+    const chip = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector('.header-due-date-chip');
+
+    it('sits above the title inside the card header', () => {
+      componentRef.setInput('task', { ...MOCK_TASK, dueDay: todayStr });
       fixture.detectChanges();
-      expect(component.showScheduleIcon()).toBe('today');
+
+      const header = fixture.nativeElement.querySelector('.task-title-wrapper');
+      const chipEl = header.querySelector('.header-due-date-chip');
+      const title = header.querySelector('task-title');
+
+      expect(chipEl).not.toBeNull();
+      // The chip precedes the title in document order: the card leads with it.
+      expect(
+        chipEl.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
-    it("returns 'schedule' for a timed due date without a reminder", () => {
-      componentRef.setInput('task', {
-        ...MOCK_TASK,
-        dueDay: undefined,
-        dueWithTime: 1700000000000,
-        remindAt: undefined,
-        repeatCfgId: undefined,
-      });
+    it('shows the date with a ", Today" tail for a task planned today', () => {
+      componentRef.setInput('task', { ...MOCK_TASK, dueDay: todayStr });
       fixture.detectChanges();
-      expect(component.showScheduleIcon()).toBe('schedule');
+
+      const chipEl = chip()!;
+      expect(chipEl.textContent).toContain(
+        formatMonthDay(dateStrToUtcDate(todayStr), DateTimeLocales.en),
+      );
+      expect(chipEl.textContent).toContain('G.TODAY_TAG_TITLE');
+      expect(chipEl.classList).toContain('is-today');
     });
 
-    it("returns 'repeat' for a recurring task with no due date", () => {
+    it('shows the overdue day count and the overdue class', () => {
+      componentRef.setInput('task', {
+        ...MOCK_TASK,
+        dueDay: getDbDateStr(daysAgo(2)),
+      });
+      fixture.detectChanges();
+
+      const chipEl = chip()!;
+      expect(chipEl.textContent).toContain('2G.D_SHORT');
+      expect(chipEl.classList).toContain('is-overdue');
+    });
+
+    it('is hidden for a task without a due date', () => {
+      componentRef.setInput('task', { ...MOCK_TASK, dueDay: undefined });
+      fixture.detectChanges();
+
+      expect(chip()).toBeNull();
+    });
+
+    it('falls back to the recurrence label for a recurring task without a date', () => {
       componentRef.setInput('task', {
         ...MOCK_TASK,
         dueDay: undefined,
@@ -344,19 +382,150 @@ describe('TaskDetailPanelComponent', () => {
         repeatCfgId: 'cfg-1',
       });
       fixture.detectChanges();
-      expect(component.showScheduleIcon()).toBe('repeat');
+
+      expect(chip()).not.toBeNull();
+      expect(chip()!.querySelector('mat-icon')?.textContent?.trim()).toBe('repeat');
     });
 
-    it('prefers the due-day icon over the repeat icon when a recurring task also has a due day', () => {
-      componentRef.setInput('task', {
-        ...MOCK_TASK,
-        dueDay: '2026-05-26',
-        repeatCfgId: 'cfg-1',
-      });
+    it('opens the schedule dialog when clicked', () => {
+      const matDialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+      componentRef.setInput('task', { ...MOCK_TASK, dueDay: plusDays(1) });
       fixture.detectChanges();
-      expect(component.showScheduleIcon()).toBe('today');
+
+      chip()!.click();
+
+      expect(matDialog.open).toHaveBeenCalledWith(
+        DialogScheduleTaskComponent,
+        jasmine.objectContaining({ data: { task: jasmine.anything() } }),
+      );
     });
   });
+
+  describe('one date indicator', () => {
+    it('does not repeat the planned date as a body row', () => {
+      componentRef.setInput('task', { ...MOCK_TASK, dueDay: getDbDateStr() });
+      fixture.detectChanges();
+
+      const labels = Array.from(
+        fixture.nativeElement.querySelectorAll('.input-item__title'),
+      ).map((el) => (el as HTMLElement).textContent);
+
+      expect(labels.join(' ')).not.toContain('F.TASK.ADDITIONAL_INFO.DUE');
+      expect(labels.join(' ')).not.toContain('F.TASK.ADDITIONAL_INFO.SCHEDULE_TASK');
+    });
+
+    it('keeps the deadline in its own row, bound to the deadline date', () => {
+      const deadlineDay = getDbDateStr(daysAgo(3));
+      componentRef.setInput('task', {
+        ...MOCK_TASK,
+        dueDay: getDbDateStr(),
+        deadlineDay,
+      });
+      fixture.detectChanges();
+
+      const deadlineRow = (
+        Array.from(
+          fixture.nativeElement.querySelectorAll('.input-item__title'),
+        ) as HTMLElement[]
+      ).find((el) => el.textContent?.includes('F.TASK.ADDITIONAL_INFO.DEADLINE'));
+
+      expect(deadlineRow).toBeDefined();
+      const row = deadlineRow!.closest('task-detail-item') as HTMLElement;
+      expect(row.textContent).not.toContain(getDbDateStr());
+    });
+  });
+
+  describe('sub-task section', () => {
+    it('opens the sub-task section without a click on its header', () => {
+      fixture.detectChanges();
+
+      const sections = fixture.debugElement
+        .queryAll(By.directive(TaskDetailItemComponent))
+        .map((de) => de.injector.get(TaskDetailItemComponent))
+        .filter((item) => item.type === 'panel');
+
+      expect(sections.length).toBeGreaterThan(0);
+      expect(sections[0].expanded).toBe(true);
+    });
+
+    it('renders the empty header plus the add button for a task without sub-tasks', () => {
+      fixture.detectChanges();
+
+      expect(component.subTaskProgress()).toBeNull();
+      expect(fixture.nativeElement.querySelector('.sub-tasks-progress')).toBeNull();
+    });
+
+    it('drops an open draft when the panel switches to another task', fakeAsync(() => {
+      fixture.detectChanges();
+      component.isAddSubtaskInputVisible.set(true);
+
+      componentRef.setInput('task', { ...MOCK_TASK, id: 'other-id' });
+      fixture.detectChanges();
+      tick();
+
+      expect(component.isAddSubtaskInputVisible()).toBe(false);
+    }));
+  });
+
+  describe('header due date chip', () => {
+    const chipIcon = (): string => {
+      fixture.detectChanges();
+      return (component as unknown as { isHeaderRepeat: () => boolean }).isHeaderRepeat()
+        ? 'repeat'
+        : 'calendar_today';
+    };
+
+    it('leads with the recurrence icon when a recurring task has no date', () => {
+      componentRef.setInput('task', {
+        ...MOCK_TASK,
+        dueDay: undefined,
+        dueWithTime: undefined,
+        repeatCfgId: 'cfg-1',
+      });
+
+      expect(chipIcon()).toBe('repeat');
+      expect(component.hasHeaderDueDate()).toBe(false);
+    });
+
+    it('prefers the date over the recurrence icon', () => {
+      componentRef.setInput('task', { ...MOCK_TASK, dueDay: getDbDateStr() });
+
+      expect(chipIcon()).toBe('calendar_today');
+    });
+  });
+
+  describe('arrow navigation', () => {
+    it('moves focus through the rendered items without skipping', () => {
+      const items = Array.from(
+        fixture.nativeElement.querySelectorAll('task-detail-item'),
+      ) as HTMLElement[];
+      expect(items.length).toBeGreaterThan(2);
+
+      const focusSpy = jasmine.createSpy('focus');
+      spyOn(component, 'itemEls').and.returnValue(
+        items.map(
+          (el) => ({ focusEl: focusSpy, elementRef: { nativeElement: el } }) as never,
+        ),
+      );
+
+      component.panelState.selectedItemIndex.set(0);
+      component.onItemKeyPress(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      expect(component.panelState.selectedItemIndex()).toBe(1);
+      component.onItemKeyPress(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      expect(component.panelState.selectedItemIndex()).toBe(2);
+      component.onItemKeyPress(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      expect(component.panelState.selectedItemIndex()).toBe(1);
+      expect(focusSpy).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  const todayStr = getDbDateStr();
+  // Local date `days` before today, so the spec never trips over midnight.
+  const daysAgo = (days: number): Date => {
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    return d;
+  };
 
   describe('title editor sizing (#9641)', () => {
     // task-title sizes its edit box from an invisible .height-measure span and
@@ -782,7 +951,6 @@ describe('TaskDetailPanelComponent add sub-task', () => {
     // The input is hosted by the panel itself (not delegated to a <task> row),
     // so it works regardless of which view opened the panel (#8617).
     expect(component.isAddSubtaskInputVisible()).toBe(true);
-    expect(component.isSubTasksExpanded()).toBe(true);
     expect(addSubTaskToSpy).not.toHaveBeenCalled();
   });
 
@@ -803,25 +971,11 @@ describe('TaskDetailPanelComponent add sub-task', () => {
     expect(subComponent.isAddSubtaskInputVisible()).toBe(false);
   });
 
-  it('drops an open draft when the sub-task section is collapsed', () => {
-    // Collapsing only hides the section's content, so a kept-open draft would
-    // linger invisible and unreachable.
-    component.addSubTask();
-    expect(component.isAddSubtaskInputVisible()).toBe(true);
-
-    component.onSubTasksExpandedChange(false);
-
-    expect(component.isSubTasksExpanded()).toBe(false);
-    expect(component.isAddSubtaskInputVisible()).toBe(false);
-  });
-
   it('hides the input again when it is closed', () => {
     component.addSubTask();
     expect(component.isAddSubtaskInputVisible()).toBe(true);
     component.onAddSubtaskInputClosed('blur');
     expect(component.isAddSubtaskInputVisible()).toBe(false);
-    // The section stays expanded so the just-added subtasks remain visible.
-    expect(component.isSubTasksExpanded()).toBe(true);
   });
 
   it('focuses the last panel subtask on previous navigation', fakeAsync(() => {
