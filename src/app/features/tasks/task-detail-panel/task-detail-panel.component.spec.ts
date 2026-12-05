@@ -367,11 +367,30 @@ describe('TaskDetailPanelComponent', () => {
       expect(chipEl.classList).toContain('is-overdue');
     });
 
-    it('is hidden for a task without a due date', () => {
+    it('offers a call to action for a task without a due date', () => {
+      // The body's schedule row is gone, so this chip is the only way to set a
+      // date: it must render even when there is nothing to show yet.
       componentRef.setInput('task', { ...MOCK_TASK, dueDay: undefined });
       fixture.detectChanges();
 
-      expect(chip()).toBeNull();
+      const chipEl = chip();
+      expect(chipEl).not.toBeNull();
+      expect(chipEl!.classList).toContain('is-empty');
+      expect(chipEl!.textContent).toContain('F.TASK.ADDITIONAL_INFO.SCHEDULE_TASK');
+      expect(chipEl!.querySelector('mat-icon')?.textContent?.trim()).toBe('add');
+    });
+
+    it('opens the schedule dialog from the empty chip', () => {
+      const matDialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+      componentRef.setInput('task', { ...MOCK_TASK, dueDay: undefined });
+      fixture.detectChanges();
+
+      chip()!.click();
+
+      expect(matDialog.open).toHaveBeenCalledWith(
+        DialogScheduleTaskComponent,
+        jasmine.objectContaining({ data: { task: jasmine.anything() } }),
+      );
     });
 
     it('falls back to the recurrence label for a recurring task without a date', () => {
@@ -385,6 +404,7 @@ describe('TaskDetailPanelComponent', () => {
 
       expect(chip()).not.toBeNull();
       expect(chip()!.querySelector('mat-icon')?.textContent?.trim()).toBe('repeat');
+      expect(chip()!.classList).not.toContain('is-empty');
     });
 
     it('opens the schedule dialog when clicked', () => {
@@ -467,12 +487,16 @@ describe('TaskDetailPanelComponent', () => {
     }));
   });
 
-  describe('header due date chip', () => {
+  describe('chip icon by task state', () => {
     const chipIcon = (): string => {
       fixture.detectChanges();
-      return (component as unknown as { isHeaderRepeat: () => boolean }).isHeaderRepeat()
-        ? 'repeat'
-        : 'calendar_today';
+      return (
+        (
+          fixture.nativeElement.querySelector(
+            '.header-due-date-chip mat-icon',
+          ) as HTMLElement | null
+        )?.textContent?.trim() ?? ''
+      );
     };
 
     it('leads with the recurrence icon when a recurring task has no date', () => {
@@ -491,6 +515,16 @@ describe('TaskDetailPanelComponent', () => {
       componentRef.setInput('task', { ...MOCK_TASK, dueDay: getDbDateStr() });
 
       expect(chipIcon()).toBe('calendar_today');
+    });
+
+    it('offers add when the task has neither a date nor a recurrence', () => {
+      componentRef.setInput('task', {
+        ...MOCK_TASK,
+        dueDay: undefined,
+        dueWithTime: undefined,
+      });
+
+      expect(chipIcon()).toBe('add');
     });
   });
 

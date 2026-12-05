@@ -438,6 +438,28 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
    */
   isHeaderRepeat = computed(() => !this.hasHeaderDueDate() && !!this.task().repeatCfgId);
 
+  /**
+   * The chip doubles as the panel's only way to set a date — the body's schedule
+   * row was removed — so without a date it reads as a call to action instead of
+   * disappearing.
+   */
+  headerDueChipLabel = computed(() => {
+    if (this.hasHeaderDueDate()) {
+      return this.headerDueLabel();
+    }
+    if (this.isHeaderRepeat()) {
+      return this.repeatCfgLabel() || '';
+    }
+    return this._translateService.instant(T.F.TASK.ADDITIONAL_INFO.SCHEDULE_TASK);
+  });
+
+  headerDueChipIcon = computed(() => {
+    if (this.isHeaderRepeat()) {
+      return 'repeat';
+    }
+    return this.hasHeaderDueDate() ? 'calendar_today' : 'add';
+  });
+
   progress = computed(() => {
     const task = this.task();
     return (task && task.timeEstimate && (task.timeSpent / task.timeEstimate) * 100) || 0;

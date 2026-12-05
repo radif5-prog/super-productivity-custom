@@ -69,6 +69,12 @@ progress-bar {
     color: var(--c-warn);
   }
 
+  // No date yet: a quiet call to action, not a date badge.
+  &.is-empty {
+    color: var(--text-color-muted);
+    opacity: 0.8;
+  }
+
   &:hover {
     background: var(--bg-slightly-lighter);
   }

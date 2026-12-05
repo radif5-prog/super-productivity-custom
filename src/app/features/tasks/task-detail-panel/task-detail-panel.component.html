@@ -3,21 +3,22 @@
     <!-- Date above the title, the way TickTick's task card leads with its date
          ("📅 5 дек, Сегодня"). It lives inside the header because the header is
          what the right panel aligns below the title bar; the body rows start
-         under the title. Clicking it opens the same schedule dialog as the
-         deadline row. -->
-    @if (hasHeaderDueDate() || isHeaderRepeat()) {
-      <div class="header-due-date">
-        <button
-          class="header-due-date-chip"
-          (click)="scheduleTask()"
-          [class.is-today]="isPlannedForTodayDay()"
-          [class.is-overdue]="isOverdue()"
-        >
-          <mat-icon>{{ isHeaderRepeat() ? 'repeat' : 'calendar_today' }}</mat-icon>
-          <span>{{ isHeaderRepeat() ? repeatCfgLabel() : headerDueLabel() }}</span>
-        </button>
-      </div>
-    }
+         under the title. Clicking it opens the schedule dialog — which is why
+         it is rendered even without a date: it is the panel's only way to set
+         one, now that the body's schedule row is gone. -->
+    <div class="header-due-date">
+      <button
+        class="header-due-date-chip"
+        [class.is-empty]="!hasHeaderDueDate() && !isHeaderRepeat()"
+        (click)="scheduleTask()"
+        [class.is-today]="isPlannedForTodayDay()"
+        [class.is-overdue]="isOverdue()"
+        [attr.aria-label]="headerDueChipLabel()"
+      >
+        <mat-icon>{{ headerDueChipIcon() }}</mat-icon>
+        <span>{{ headerDueChipLabel() }}</span>
+      </button>
+    </div>
     <div class="task-title-row">
       <task-title
         [resetToLastExternalValueTrigger]="task()"
