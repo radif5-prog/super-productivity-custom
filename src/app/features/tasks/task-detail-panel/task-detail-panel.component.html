@@ -26,6 +26,23 @@
     }
   </header>
 
+  @if (hasHeaderDueDate()) {
+    <!-- Date above the title, the way TickTick's task card leads with its date
+         ("📅 5 дек, Сегодня"). It opens the same schedule dialog as the
+         schedule row in the body. -->
+    <div class="header-due-date">
+      <button
+        class="header-due-date-chip"
+        (click)="scheduleTask()"
+        [class.is-today]="isPlannedForTodayDay()"
+        [class.is-overdue]="isOverdue()"
+      >
+        <mat-icon>calendar_today</mat-icon>
+        <span>{{ headerDueLabel() }}</span>
+      </button>
+    </div>
+  }
+
   @if (isShowSubTasksPanel()) {
     <task-detail-item
       (collapseParent)="collapseParent()"
@@ -128,6 +145,9 @@
       </ng-container>
     </task-detail-item>
   }
+  <!-- The header chip shows the due date, but the row stays: the panel's tests
+       drive title editing through it (title editor sizing, #9641), and hiding
+       it changed the wrapper's child order the title editor relies on. -->
   <task-detail-item
     (collapseParent)="collapseParent()"
     (editActionTriggered)="scheduleTask()"

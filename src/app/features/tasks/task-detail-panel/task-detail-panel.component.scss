@@ -32,6 +32,48 @@ progress-bar {
   }
 }
 
+// Due-date chip above the task body (TickTick-style task card header). Sits
+// directly under the title, left-aligned, and opens the schedule dialog.
+.header-due-date {
+  display: flex;
+  padding: 0 var(--s) var(--s-half);
+  margin-top: calc(-1 * var(--s-half));
+}
+
+.header-due-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-quarter);
+  padding: var(--s-quarter) var(--s-half);
+  border: none;
+  border-radius: var(--card-border-radius);
+  background: var(--bg-lighter);
+  color: var(--text-color-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+
+  mat-icon {
+    flex: 0 0 auto;
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+
+  &.is-today {
+    color: var(--c-primary);
+  }
+
+  &.is-overdue {
+    color: var(--c-warn);
+  }
+
+  &:hover {
+    background: var(--bg-light);
+  }
+}
+
 .task-title-wrapper {
   min-height: var(--bar-height);
   display: flex;

@@ -104,7 +104,13 @@
                  for it, so headline and hint render once in their final form
                  instead of flashing the "nothing planned" variant first. -->
             @let doneTodayArchived = workContextService.doneTodayArchived$ | async;
-            @if (hasDoneTasks() || doneTodayArchived !== null) {
+            @if (hasOnlyOverdueTasks()) {
+              <!-- Overdue tasks are listed in their own collapsible panel below
+                   (isShowOverduePanel), expanded by default, so Today never looks
+                   blank when everything was carried over from previous days.
+                   Rendering the full "nothing planned" illustration here would
+                   contradict that list, so nothing is shown at all. -->
+            } @else if (hasDoneTasks() || doneTodayArchived !== null) {
               <div
                 @expandFade
                 class="add-more-or-finish"

@@ -327,7 +327,11 @@ export class WorkViewComponent implements OnInit, OnDestroy {
     computation: (isHidden, previous) => !!previous?.value || !isHidden,
   });
   isLaterTodayHidden = signal(!!localStorage.getItem(LS.LATER_TODAY_TASKS_HIDDEN));
-  isOverdueHidden = signal(!!localStorage.getItem(LS.OVERDUE_TASKS_HIDDEN));
+  // Overdue is the only list keeping Today non-empty on a day where everything
+  // is carried over from previous days (TickTick's behaviour). Collapsing it by
+  // default left Today looking blank, so the stored intent is inverted: only an
+  // explicit hide ('true') collapses it, and a first-time user sees the tasks.
+  isOverdueHidden = signal(localStorage.getItem(LS.OVERDUE_TASKS_HIDDEN) === 'true');
   isRepeatCfgsHidden = signal(!!localStorage.getItem(LS.REPEAT_CFGS_HIDDEN));
   // Claim pool is tucked away (collapsed) by default.
   isClaimPoolHidden = signal(
@@ -378,6 +382,16 @@ export class WorkViewComponent implements OnInit, OnDestroy {
 
   isShowOverduePanel = computed(
     () => this.isOnTodayList() && this.overdueTasks().length > 0,
+  );
+
+  /**
+   * Overdue tasks already render their own collapsible panel below. The empty
+   * state ("nothing planned" headline, illustration and hint) contradicts a
+   * list that visibly holds tasks, so it collapses to a one-line pointer to
+   * that panel instead of the half-screen illustration block.
+   */
+  hasOnlyOverdueTasks = computed(
+    () => this.isShowOverduePanel() && this.overdueTasks().length > 0,
   );
 
   isShowTimeWorkedWithoutBreak: boolean = true;
@@ -479,8 +493,11 @@ export class WorkViewComponent implements OnInit, OnDestroy {
     });
 
     effect(() => {
-      const isExpanded = this.isOverdueHidden();
-      if (isExpanded) {
+      // Read the signal as `isHidden`: persisting is what has to stay in step
+      // with the name, and an `isExpanded` alias here once wrote the collapsed
+      // value for an expanded panel.
+      const isHidden = this.isOverdueHidden();
+      if (isHidden) {
         localStorage.setItem(LS.OVERDUE_TASKS_HIDDEN, 'true');
       } else {
         localStorage.removeItem(LS.OVERDUE_TASKS_HIDDEN);

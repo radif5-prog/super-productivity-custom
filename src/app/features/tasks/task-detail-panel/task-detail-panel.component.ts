@@ -96,6 +96,9 @@ import {
 import { findNextTaskAfterSubtree } from '../../../util/find-adjacent-focusable';
 import { TaskContextMenuComponent } from '../task-context-menu/task-context-menu.component';
 import { isWontDoTask } from '../util/is-wont-do-task';
+import { dateStrToUtcDate } from '../../../util/date-str-to-utc-date';
+import { formatMonthDay } from '../../../util/format-month-day.util';
+import { getDiffInDays } from '../../../util/get-diff-in-days';
 
 @Component({
   selector: 'task-detail-panel',
@@ -366,6 +369,76 @@ export class TaskDetailPanelComponent implements OnInit, AfterViewInit, OnDestro
   isPlannedForTodayDay = computed(() => {
     const task = this.task();
     return !!task.dueDay && task.dueDay === getDbDateStr();
+  });
+
+  /**
+   * Whether the panel header shows the due date above the title, the way
+   * TickTick leads its task card with the date. The label also opens the
+   * existing schedule dialog, so the header needs no separate trigger.
+   */
+  headerDueDate = computed(() => {
+    const task = this.task();
+    return {
+      withTime: task.dueWithTime || null,
+      day: task.dueDay || null,
+    };
+  });
+
+  hasHeaderDueDate = computed(() => {
+    const d = this.headerDueDate();
+    return !!(d.withTime || d.day);
+  });
+
+  /**
+   * Whole days a task is past its due date, or 0 when it is due today or later.
+   * Counted on calendar days (not elapsed hours) so a task due yesterday reads
+   * "1d" all morning instead of flipping between "0d" and "1d" with the clock.
+   */
+  headerOverdueDays = computed(() => {
+    const d = this.headerDueDate();
+    if (this.task().isDone) {
+      return 0;
+    }
+    if (d.day) {
+      const diff = getDiffInDays(dateStrToUtcDate(d.day), new Date());
+      return diff > 0 ? diff : 0;
+    }
+    if (d.withTime) {
+      const dueDate = new Date(d.withTime);
+      const diff = getDiffInDays(dueDate, new Date());
+      if (diff > 0) {
+        return diff;
+      }
+      return dueDate.getTime() < Date.now() ? 1 : 0;
+    }
+    return 0;
+  });
+
+  /**
+   * "5 дек" plus a relative tail, the TickTick phrasing: ", Сегодня" for today
+   * and ", 2d" once overdue, so the header says how late a task is instead of
+   * only that it is late.
+   */
+  headerDueLabel = computed(() => {
+    const d = this.headerDueDate();
+    if (!d.day && !d.withTime) {
+      return '';
+    }
+    const locale = this.locale();
+    const dayParts = d.day
+      ? formatMonthDay(dateStrToUtcDate(d.day), locale)
+      : new Date(d.withTime as number).toLocaleDateString(locale, {
+          day: 'numeric',
+          month: 'short',
+        });
+    const overdueDays = this.headerOverdueDays();
+    if (overdueDays > 0) {
+      return `${dayParts}, ${overdueDays}${this._translateService.instant('G.D_SHORT')}`;
+    }
+    if (this.isPlannedForTodayDay()) {
+      return `${dayParts}, ${this._translateService.instant(T.G.TODAY_TAG_TITLE)}`;
+    }
+    return dayParts;
   });
 
   progress = computed(() => {
