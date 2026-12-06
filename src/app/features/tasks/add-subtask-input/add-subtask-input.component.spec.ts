@@ -28,8 +28,11 @@ describe('AddSubtaskInputComponent', () => {
   let component: AddSubtaskInputComponent;
   let taskServiceSpy: jasmine.SpyObj<TaskService>;
 
-  const getInput = (): HTMLInputElement =>
-    fixture.nativeElement.querySelector('input') as HTMLInputElement;
+  // The draft moved from an <input> to a <textarea> (two rows, auto-growth), so
+  // the element is matched by its e2e class rather than by tag: the tag is a
+  // layout choice, the class is the contract the host wires the draft to.
+  const getInput = (): HTMLTextAreaElement =>
+    fixture.nativeElement.querySelector('.e2e-add-subtask-input') as HTMLTextAreaElement;
 
   const getSubmitBtn = (): HTMLButtonElement =>
     fixture.nativeElement.querySelector('.e2e-add-subtask-submit') as HTMLButtonElement;

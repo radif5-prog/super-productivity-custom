@@ -573,13 +573,30 @@ describe('TaskDetailPanelComponent', () => {
 
     const startEditingTitle = (): { textarea: HTMLElement; measurer: HTMLElement } => {
       const titleEl = fixture.nativeElement.querySelector('task-title') as HTMLElement;
-      titleEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      // task-title opens its inline editor only inside the panel, which it
+      // recognises by `closest('task-detail-panel')` (13427f04c4: in a list row
+      // the same click must reach the card instead). The TestBed host element
+      // carries no selector, so the ancestor is added around the fixture here —
+      // the real app has right-panel-content rendering the same tag.
+      const panelHost = document.createElement('task-detail-panel');
+      fixture.nativeElement.appendChild(panelHost);
+      panelHost.appendChild(
+        fixture.nativeElement.firstElementChild ?? fixture.nativeElement,
+      );
+
+      const clickTarget = (titleEl.querySelector('.display-value') ??
+        titleEl) as HTMLElement;
+      clickTarget.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       fixture.detectChanges();
 
       const textarea = titleEl.querySelector('textarea') as HTMLElement | null;
       const measurer = titleEl.querySelector('.height-measure') as HTMLElement | null;
-      expect(textarea).toBeTruthy();
-      expect(measurer).toBeTruthy();
+      expect(textarea)
+        .withContext('title textarea after a click on the title text')
+        .toBeTruthy();
+      expect(measurer)
+        .withContext('title height measurer after the same click')
+        .toBeTruthy();
       return { textarea: textarea as HTMLElement, measurer: measurer as HTMLElement };
     };
 

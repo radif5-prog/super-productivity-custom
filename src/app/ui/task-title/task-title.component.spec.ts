@@ -78,7 +78,12 @@ describe('TaskTitleComponent', () => {
       expect(component.isEditing()).toBe(false);
     });
 
-    it('should end an ongoing edit when readonly becomes true', () => {
+    // Inline editing is deliberately scoped to the task detail panel: in a list
+    // row a title click must reach the card so it opens the panel (13427f04c4).
+    // A bare component has no panel ancestor, so these exercise the outside
+    // case; editing inside the panel is covered by
+    // task-detail-panel.component.spec.ts ('title editor sizing (#9641)').
+    it('does not enter edit mode on a click outside the task detail panel', () => {
       fixture.componentRef.setInput('readonly', false);
       component.tmpValue.set('Test task');
       fixture.detectChanges();
@@ -88,28 +93,35 @@ describe('TaskTitleComponent', () => {
         enumerable: true,
       });
       component.onClick(clickEvent);
+      expect(component.isEditing()).toBe(false);
+    });
+
+    it('lets a click outside the panel bubble to the card', () => {
+      fixture.componentRef.setInput('readonly', false);
+      component.tmpValue.set('Test task');
+      fixture.detectChanges();
+
+      const clickEvent = new MouseEvent('click', { bubbles: true });
+      Object.defineProperty(clickEvent, 'target', {
+        value: document.createElement('span'),
+        enumerable: true,
+      });
+
+      const stopPropagationSpy = spyOn(clickEvent, 'stopPropagation');
+      component.onClick(clickEvent);
+
+      expect(stopPropagationSpy).not.toHaveBeenCalled();
+    });
+
+    it('ends an ongoing edit when readonly becomes true', () => {
+      fixture.componentRef.setInput('readonly', false);
+      component.focusInput();
       expect(component.isEditing()).toBe(true);
 
       fixture.componentRef.setInput('readonly', true);
       fixture.detectChanges();
 
       expect(component.isEditing()).toBe(false);
-    });
-
-    it('should allow editing when readonly is false', () => {
-      fixture.componentRef.setInput('readonly', false);
-      component.tmpValue.set('Test task');
-      fixture.detectChanges();
-
-      const clickEvent = new MouseEvent('click', { bubbles: true });
-      Object.defineProperty(clickEvent, 'target', {
-        value: document.createElement('span'),
-        enumerable: true,
-      });
-
-      component.onClick(clickEvent);
-
-      expect(component.isEditing()).toBe(true);
     });
 
     it('should not stop click propagation in readonly mode', () => {
@@ -127,24 +139,6 @@ describe('TaskTitleComponent', () => {
       component.onClick(clickEvent);
 
       expect(stopPropagationSpy).not.toHaveBeenCalled();
-    });
-
-    it('should stop click propagation when entering edit mode', () => {
-      fixture.componentRef.setInput('readonly', false);
-      component.tmpValue.set('Test task');
-      fixture.detectChanges();
-
-      const clickEvent = new MouseEvent('click', { bubbles: true });
-      Object.defineProperty(clickEvent, 'target', {
-        value: document.createElement('span'),
-        enumerable: true,
-      });
-
-      const stopPropagationSpy = spyOn(clickEvent, 'stopPropagation');
-      component.onClick(clickEvent);
-
-      expect(stopPropagationSpy).toHaveBeenCalled();
-      expect(component.isEditing()).toBe(true);
     });
   });
 
@@ -191,7 +185,7 @@ describe('TaskTitleComponent', () => {
       expect(stopPropagationSpy).toHaveBeenCalled();
     });
 
-    it('should enter edit mode and stop click propagation when clicking on non-link text', () => {
+    it('lets a click on non-link text bubble, so the card opens the panel', () => {
       component.tmpValue.set('Just plain text task');
       fixture.detectChanges();
 
@@ -208,8 +202,8 @@ describe('TaskTitleComponent', () => {
       const stopPropagationSpy = spyOn(clickEvent, 'stopPropagation');
       component.onClick(clickEvent);
 
-      expect(stopPropagationSpy).toHaveBeenCalled();
-      expect(component.isEditing()).toBe(true);
+      expect(stopPropagationSpy).not.toHaveBeenCalled();
+      expect(component.isEditing()).toBe(false);
     });
   });
 
