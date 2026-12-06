@@ -35,14 +35,34 @@ for /f "delims=" %%v in ('node -v') do echo [npm-install] node %%v
 echo [npm-install] Running npm install ...
 echo.
 
+rem Snapshot the lockfile before installing: `npm install` legitimately
+rem rewrites it when dependencies changed, and that change has to survive.
+git diff --quiet -- package-lock.json 2>nul
+set "LOCK_DIRTY_BEFORE=%ERRORLEVEL%"
+
 call npm install --no-audit --no-fund
 set "RESULT=%ERRORLEVEL%"
 
-rem `npm install` rewrites the lockfile on this machine (it drops the `libc`
-rem fields of the optional native packages). Restore the committed copy so a
-rem routine install never leaves a dirty diff; if the install really meant to
-rem change dependencies, `git checkout package-lock.json` in git will show it.
-git checkout -- package-lock.json >nul 2>&1
+rem On this machine npm also drops the `libc` fields of the optional native
+rem packages, which is noise, not a dependency change. Restore the lockfile only
+rem when nothing else changed besides that: if `npm install` produced a real
+rem dependency update, the checkout above is skipped and the diff stays.
+if "%RESULT%"=="0" (
+  git diff --quiet -- package-lock.json 2>nul
+  if errorlevel 2 (
+    echo [npm-install] NOTE: git unavailable - package-lock.json left as npm wrote it.
+  ) else (
+    if errorlevel 1 (
+      node tools/sp-lock-noise-check.js
+      if errorlevel 1 (
+        echo [npm-install] package-lock.json changed for real - keeping it.
+      ) else (
+        git checkout -- package-lock.json
+        echo [npm-install] package-lock.json: only libc noise, restored.
+      )
+    )
+  )
+)
 
 echo.
 if "%RESULT%"=="0" (

@@ -119,10 +119,12 @@ describe('HistoryComponent', () => {
         { provide: WorkContextService, useValue: {} },
         { provide: SimpleCounterService, useValue: { enabledSimpleCounters$: of([]) } },
         { provide: WorklogService, useValue: worklogServiceSpy },
-        // Weekday/month labels are rendered through textLocale(); the real
-        // service resolves it from the browser locale and the UI language,
-        // which would make these assertions depend on the machine's locale
-        // (e.g. a Russian system renders "Mon 31. август"). Pin the locale.
+        // Month (and weekday) names are spellings from the locale, and the real
+        // service resolves them from the browser locale plus the UI language.
+        // Pinning them keeps these assertions independent of the machine: on a
+        // Russian system the months render as "февраль" and the run fails.
+        // Weekday names inside `dayStr` come from the locale this spec passes to
+        // `mapArchiveToWorklog`, so this provider does not cover those.
         {
           provide: DateTimeFormatService,
           useValue: {

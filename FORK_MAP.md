@@ -162,7 +162,7 @@ Node: `fs.readFileSync` → `JSON.parse` → `JSON.stringify` → `fs.writeFileS
 ## Правило пятое: страховочная ветка перед крупным откатом
 
 ```powershell
-git branch -f <имя-напр>.HEAD
+git branch -f <имя-страховки> HEAD
 ```
 
 Упоминать ветку в `NEXT_SESSION.md`. Так было при откате интеграции досок:
@@ -226,8 +226,9 @@ git checkout v20.0.0 -- <путь>
 здесь важно как процесс:
 
 ```powershell
+$env:E2E_BASE_URL = "http://localhost:4200"   # иначе конфиг идёт на 4242
 npx playwright test --config e2e/playwright.config.ts `
-  e2e/tests/boards/board-layout-contract.spec.ts
+  e2e/tests/boards/board-layout-contract.spec.ts --workers=1
 ```
 
 Красный тест перед правкой = сначала починить раскладку, потом менять.

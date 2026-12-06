@@ -42,7 +42,12 @@
 Перед коммитом правки стилей:
 
 ```powershell
-npx playwright test --config e2e/playwright.config.ts e2e/tests/boards/board-layout-contract.spec.ts
+# E2E_BASE_URL обязателен: по умолчанию конфиг ждёт порт 4242, а dev-сервер
+# поднимается на 4200. --workers=1 обязателен: с тремя воркерами dev-сервер
+# в watch-режиме не успевает отдать страницу за 30 с и тест падает по таймауту.
+$env:E2E_BASE_URL = "http://localhost:4200"
+npx playwright test --config e2e/playwright.config.ts `
+  e2e/tests/boards/board-layout-contract.spec.ts --workers=1
 ```
 
 Тест проверяет геометрию (ряд или столбец, горизонтальное переполнение,

@@ -8,3 +8,7 @@
 # dependency), so keep them LF in the working tree on Windows checkouts too.
 *.yml text eol=lf
 *.yaml text eol=lf
+# cmd.exe wants CRLF; without this rule a checkout with `core.autocrlf=false`
+# writes LF and the launcher scripts can misbehave.
+*.cmd text eol=crlf
+*.bat text eol=crlf

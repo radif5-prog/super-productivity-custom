@@ -1,11 +1,11 @@
 @echo off
 REM SP preview with a debuggable Chrome — devtools on port 9222.
 REM
-REM Closes the running Chrome first: a second Chrome started on the same
-REM profile cannot open the debugging port (it hands the URL to the existing
-REM instance and exits). Then relaunches with --remote-debugging-port.
+REM WARNING: this kills EVERY chrome.exe, including your normal browsing
+REM windows, because a second Chrome on the same profile cannot open the
+REM debugging port (it hands the URL to the running instance and exits).
+REM Save your work first. `sp-check.cmd` does the same on an isolated profile.
 REM
-REM Used together with tests / CDP scripts that attach to 127.0.0.1:9222.
 REM The app itself is NOT started here — run "SP-превью" first.
 
 setlocal
