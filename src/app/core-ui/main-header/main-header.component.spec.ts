@@ -9,6 +9,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ApplicationRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { EMPTY, firstValueFrom, of } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
@@ -545,7 +546,12 @@ describe('MainHeaderComponent action placement', () => {
       set: {
         // NgTemplateOutlet is real, not stubbed: the sync button is mounted
         // through it, and a stubbed outlet would leave the sync slot empty.
-        imports: [TranslatePipe, NgTemplateOutlet],
+        // `set` REPLACES the component's imports, so every directive the
+        // template binds must be listed here: the phone panels menu binds
+        // matMenuTriggerFor and renders mat-menu/mat-menu-item, and
+        // NO_ERRORS_SCHEMA does not cover a missing directive export —
+        // omitting the Material menu ones fails every spec with NG0301.
+        imports: [TranslatePipe, NgTemplateOutlet, MatMenu, MatMenuItem, MatMenuTrigger],
         schemas: [NO_ERRORS_SCHEMA],
       },
     });
@@ -1014,12 +1020,12 @@ describe('MainHeaderComponent action placement', () => {
       expect(component.isSyncIconSpinning()).toBe(false);
     });
 
-    it('spins the sync glyph while syncing, even with nothing left to upload', () => {
+    it('shows a distinct spinning glyph while syncing, even with nothing left to upload', () => {
       readySync({ isSyncInProgress: true, hasNoPendingOps: true });
 
       component = createComponent();
 
-      expect(component.syncIcon()).toBe('sync_ring');
+      expect(component.syncIcon()).toBe('sync_in_progress');
       expect(component.isSyncIconSpinning()).toBe(true);
     });
 

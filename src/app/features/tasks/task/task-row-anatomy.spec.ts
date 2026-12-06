@@ -70,7 +70,6 @@ describe('TaskComponent row anatomy', () => {
         'pauseCurrent',
         'getByIdWithSubTaskData$',
         'focusTaskById',
-        'scheduleTask',
         'markIssueUpdatesAsRead',
       ],
       {

@@ -25,6 +25,7 @@ import { getDbDateStr } from '../../../util/get-db-date-str';
 import { dateStrToUtcDate } from '../../../util/date-str-to-utc-date';
 import { formatMonthDay } from '../../../util/format-month-day.util';
 import { DateTimeLocales } from '../../../core/locale.constants';
+import { Navigation, Router } from '@angular/router';
 
 const MOCK_TASK: TaskWithSubTasks = {
   ...(DEFAULT_TASK as TaskWithSubTasks),
@@ -42,9 +43,11 @@ describe('TaskDetailPanelComponent', () => {
   let mockAttachmentService: jasmine.SpyObj<TaskAttachmentService>;
   let mockTaskService: jasmine.SpyObj<TaskService>;
   let isXs: WritableSignal<boolean>;
+  let currentNavigation: WritableSignal<Navigation | null>;
 
   beforeEach(async () => {
     isXs = signal(true);
+    currentNavigation = signal(null);
     mockClipboardImageService = jasmine.createSpyObj('ClipboardImageService', [
       'handlePasteWithProgress',
     ]);
@@ -122,6 +125,7 @@ describe('TaskDetailPanelComponent', () => {
         { provide: DateTimeFormatService, useValue: mockDateTimeFormatService },
         { provide: Store, useValue: mockStore },
         { provide: MentionConfigService, useValue: { mentionConfig$: EMPTY } },
+        { provide: Router, useValue: { currentNavigation } },
       ],
     })
       .overrideComponent(TaskContextMenuComponent, {
@@ -286,6 +290,22 @@ describe('TaskDetailPanelComponent', () => {
       expect(component.panelState.isExpandedAttachmentPanel()).toBeFalse();
       expect(component.isExpandedIssuePanel()).toBeFalse();
       expect(component.isExpandedNotesPanel()).toBeFalse();
+    });
+  });
+
+  describe('addAttachment()', () => {
+    // the dialog needs the task id to hint on repeating instances
+    it('opens the attachment dialog with the id of the panel task', () => {
+      const matDialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+      matDialog.open.and.returnValue({
+        afterClosed: () => of(undefined),
+      } as ReturnType<MatDialog['open']>);
+
+      component.addAttachment();
+
+      expect(matDialog.open).toHaveBeenCalledOnceWith(jasmine.anything(), {
+        data: { taskId: 'test-task-id' },
+      });
     });
   });
 
@@ -634,6 +654,23 @@ describe('TaskDetailPanelComponent', () => {
       expect(clipped).toEqual([]);
     });
   });
+
+  describe('history entry on destroy', () => {
+    // ngOnInit pushed the panel's history entry, so it is the current one here
+    it('pops the panel history entry when the panel just closes', () => {
+      const back = spyOn(window.history, 'back');
+      fixture.destroy();
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps history alone while a router navigation is in flight', () => {
+      // a popstate here would cancel the navigation that closed the panel
+      const back = spyOn(window.history, 'back');
+      currentNavigation.set({} as Navigation);
+      fixture.destroy();
+      expect(back).not.toHaveBeenCalled();
+    });
+  });
 });
 
 const fakeTask = (id: string): TaskWithSubTasks =>
@@ -811,6 +848,45 @@ describe('TaskDetailPanelComponent stale-focus guard', () => {
     editable.remove();
   }));
 
+  // The on-open auto-focus fires 200ms+ after opening, later under load. A
+  // sub-task row focused in the panel by then must keep focus, or the next
+  // task shortcut (e.g. Ctrl+Alt+ArrowUp) finds no focused task.
+  it('does not steal focus from a panel sub-task focused while the timer is pending', fakeAsync(() => {
+    (component as unknown as { itemEls: () => TaskDetailItemComponent[] }).itemEls =
+      () => [makeItem()];
+    const focusItemSpy = spyOn(component, 'focusItem');
+    const subTask = document.createElement('task');
+    subTask.tabIndex = 0;
+    fixture.nativeElement.appendChild(subTask);
+
+    (component as unknown as { _focusFirst: () => void })._focusFirst();
+    subTask.focus();
+
+    tick(200);
+
+    expect(focusItemSpy).not.toHaveBeenCalled();
+    subTask.remove();
+  }));
+
+  // Opening the panel with `i` leaves focus on the main-list row; the on-open
+  // auto-focus must still move into the panel.
+  it('still focuses the panel item when a main-list task row holds focus', fakeAsync(() => {
+    (component as unknown as { itemEls: () => TaskDetailItemComponent[] }).itemEls =
+      () => [makeItem()];
+    const focusItemSpy = spyOn(component, 'focusItem');
+    const listTask = document.createElement('task');
+    listTask.tabIndex = 0;
+    document.body.appendChild(listTask);
+    listTask.focus();
+
+    (component as unknown as { _focusFirst: () => void })._focusFirst();
+
+    tick(200);
+
+    expect(focusItemSpy).toHaveBeenCalled();
+    listTask.remove();
+  }));
+
   it('still focuses the panel item when focus is not in a text field', fakeAsync(() => {
     (component as unknown as { itemEls: () => TaskDetailItemComponent[] }).itemEls =
       () => [makeItem()];
@@ -827,6 +903,33 @@ describe('TaskDetailPanelComponent stale-focus guard', () => {
     expect(focusItemSpy).toHaveBeenCalled();
     item.remove();
   }));
+
+  describe('onItemKeyPress', () => {
+    let items: { focusEl: jasmine.Spy }[];
+
+    beforeEach(() => {
+      items = [{ focusEl: jasmine.createSpy() }, { focusEl: jasmine.createSpy() }];
+      (component as unknown as { itemEls: () => unknown[] }).itemEls = () => items;
+    });
+
+    it('moves to the next item on ArrowDown', () => {
+      component.onItemKeyPress(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+
+      expect(component.panelState.selectedItemIndex()).toBe(1);
+      expect(items[1].focusEl).toHaveBeenCalled();
+    });
+
+    // Ctrl+Alt+ArrowDown (move to bottom) on a panel sub-task must keep focus
+    // on the sub-task, or the task shortcut finds no focused task.
+    it('ignores ArrowDown with a modifier key', () => {
+      component.onItemKeyPress(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, altKey: true }),
+      );
+
+      expect(component.panelState.selectedItemIndex()).toBe(0);
+      expect(items[1].focusEl).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // Opening the notes panel via a checklist's progress badge routes through

@@ -83,19 +83,15 @@ export class MobileBottomNavComponent {
       map((workContext) =>
         workContext.type === WorkContextType.PROJECT ? workContext.id : null,
       ),
-      scan(
-        (lastProjectId: string | null, projectId) => projectId ?? lastProjectId,
-        null,
-      ),
+      scan((lastProjectId: string | null, projectId) => projectId ?? lastProjectId, null),
     ),
     { initialValue: null },
   );
 
-  readonly tasksRoute = computed(
-    () =>
-      this._lastActiveProjectId()
-        ? `/project/${this._lastActiveProjectId()}/tasks`
-        : `/tag/${TODAY_TAG.id}/tasks`,
+  readonly tasksRoute = computed(() =>
+    this._lastActiveProjectId()
+      ? `/project/${this._lastActiveProjectId()}/tasks`
+      : `/tag/${TODAY_TAG.id}/tasks`,
   );
 
   // Second slot: configurable destination, Planner by default (#7637).
@@ -172,12 +168,7 @@ export class MobileBottomNavComponent {
       this._isSlotMenuGesture = false;
       return;
     }
-
-    if (slot.kind === 'route') {
-      this._router.navigateByUrl(slot.route);
-    } else {
-      slot.onClick();
-    }
+    this._activateSlot(slot);
   }
 
   onSlotMenuClosed(): void {
@@ -186,8 +177,18 @@ export class MobileBottomNavComponent {
     this._slotButton()?.nativeElement.focus();
   }
 
-  selectSlot(id: string): void {
-    this._storedSlotId.set(id);
-    writeStoredBottomNavSlot(id);
+  /** Rebinds the slot and opens the picked destination right away (#11604). */
+  selectSlot(option: BottomNavSlotOption): void {
+    this._storedSlotId.set(option.id);
+    writeStoredBottomNavSlot(option.id);
+    this._activateSlot(option);
+  }
+
+  private _activateSlot(slot: BottomNavSlotOption): void {
+    if (slot.kind === 'route') {
+      this._router.navigateByUrl(slot.route);
+    } else {
+      slot.onClick();
+    }
   }
 }

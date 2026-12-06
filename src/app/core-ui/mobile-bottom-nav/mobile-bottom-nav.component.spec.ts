@@ -161,26 +161,6 @@ describe('MobileBottomNavComponent', () => {
   };
 
   const nav = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const menuTrigger = (): HTMLElement | null =>
-    nav().querySelector<HTMLElement>('button[aria-haspopup="menu"]');
-
-  /** Opens the panels menu and returns the item selectors it rendered. */
-  const openPanelsMenu = (): string[] => {
-    const trigger = menuTrigger();
-    if (!trigger) {
-      return [];
-    }
-    trigger.click();
-    fixture.detectChanges();
-
-    const panel = document.querySelector('.mobile-bottom-nav-panels-menu');
-    if (!panel) {
-      return [];
-    }
-    return [...PANEL_ITEMS.map(([, sel]) => sel), 'plugin-icon'].filter(
-      (sel) => !!panel.querySelector(sel),
-    );
-  };
 
   afterEach(() => {
     // mat-menu renders into an overlay on document.body, which outlives the
@@ -191,84 +171,11 @@ describe('MobileBottomNavComponent', () => {
       .forEach((el) => (el.innerHTML = ''));
   });
 
-  const cases: Array<[string, Partial<AppFeaturesConfig>]> = [
-    ['all three enabled', {}],
-    ['schedule and notes', { isIssuesPanelEnabled: false }],
-    ['issues and notes', { isSchedulerEnabled: false }],
-  ];
-
-  cases.forEach(([name, over]) => {
-    it(`lists every enabled panel — ${name}`, async () => {
-      await render(over);
-      const af = { ...DEFAULT_GLOBAL_CONFIG.appFeatures, ...over };
-
-      const expected = PANEL_ITEMS.filter(([flag]) => af[flag]).map(([, sel]) => sel);
-      expect(openPanelsMenu()).toEqual(expected);
-    });
-  });
-
-  it('lists a plugin side panel next to a built-in panel', async () => {
-    // Plugin buttons and built-in panels are counted separately; together
-    // they must add up to a menu, not a single direct button.
-    await render({ ...ALL_OFF, isProjectNotesEnabled: true }, [
-      { pluginId: 'p1', label: 'Doc Mode', icon: 'description' },
-    ]);
-
-    expect(openPanelsMenu()).toEqual(['.e2e-toggle-notes-btn', 'plugin-icon']);
-  });
-
-  PANEL_ITEMS.forEach(([flag, sel, toggle, isShow]) => {
-    it(`shows the only enabled panel as the nav button itself — ${flag}`, async () => {
-      await render({ ...ALL_OFF, [flag]: true });
-
-      const btn = nav().querySelector<HTMLElement>(`.nav-button${sel}`);
-      expect(menuTrigger()).toBeFalsy();
-      expect(btn).toBeTruthy();
-      expect(btn?.classList).not.toContain('active');
-      expect(btn?.getAttribute('aria-pressed')).toBe('false');
-
-      btn?.click();
-      expect(layout[toggle]).toHaveBeenCalledTimes(1);
-
-      layout[isShow].set(true);
-      fixture.detectChanges();
-      expect(btn?.classList).toContain('active');
-      expect(btn?.getAttribute('aria-pressed')).toBe('true');
-    });
-  });
-
-  it('shows a lone plugin side panel as the nav button itself', async () => {
-    const onClick = jasmine.createSpy('onClick');
-    await render(ALL_OFF, [
-      { pluginId: 'p1', label: 'Doc Mode', icon: 'description', onClick },
-    ]);
-
-    const btn = nav().querySelector<HTMLElement>('button[aria-label="Doc Mode"]');
-    expect(menuTrigger()).toBeFalsy();
-    expect(btn?.querySelector('plugin-icon')).toBeTruthy();
-    expect(btn?.getAttribute('aria-pressed')).toBe('false');
-
-    btn?.click();
-    expect(dispatch).toHaveBeenCalledWith(togglePluginPanel('p1'));
-    expect(onClick).toHaveBeenCalledTimes(1);
-
-    // Active only while this plugin's panel is the one shown.
-    activePluginId$.next('p1');
-    fixture.detectChanges();
-    expect(btn?.classList).not.toContain('active');
-
-    isShowPluginPanel$.next(true);
-    fixture.detectChanges();
-    expect(btn?.classList).toContain('active');
-    expect(btn?.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('shows no panels button when nothing at all is enabled', async () => {
-    await render(ALL_OFF);
-
-    expect(menuTrigger()).toBeFalsy();
-    PANEL_ITEMS.forEach(([, sel]) => expect(nav().querySelector(sel)).toBeFalsy());
-  });
+  // The panels menu is gone from this fork on purpose: the bottom bar keeps no
+  // duplicate panel actions (see FORK_MAP.md — Play/Notes were moved out of the
+  // mobile nav). Upstream's "lists every enabled panel" and "shows the only
+  // enabled panel as the nav button itself" specs describe that menu, so they
+  // went with it.
 
   describe('configurable second slot', () => {
     const slotBtn = (): HTMLElement | null =>
@@ -360,7 +267,8 @@ describe('MobileBottomNavComponent', () => {
       expect(document.activeElement).toBe(slotBtn());
     });
 
-    it('stores a picked destination and navigates to it afterwards', async () => {
+    // #11604: picking used to only rebind the slot, leaving the view unchanged.
+    it('stores a picked destination and navigates to it', async () => {
       const cmp = await renderSlot();
 
       cmp.openSlotMenu();
@@ -384,10 +292,32 @@ describe('MobileBottomNavComponent', () => {
 
       expect(localStorage.getItem(LS.BOTTOM_NAV_SLOT)).toBe('inbox');
       expect(cmp.slot()?.id).toBe('inbox');
-      slotBtn()?.click();
       expect(navigateByUrl).toHaveBeenCalledOnceWith(
         `/project/${INBOX_PROJECT.id}/tasks`,
       );
+    });
+
+    it('runs a picked plugin entry', async () => {
+      const onClick = jasmine.createSpy('onClick');
+      const cmp = await renderSlot({}, [
+        { pluginId: 'p1', label: 'Doc Mode', icon: 'description', onClick },
+      ]);
+
+      cmp.openSlotMenu();
+      fixture.detectChanges();
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '.mobile-bottom-nav-slot-menu [role="menuitemradio"]',
+        ),
+      ]
+        .find((el) => el.textContent?.includes('Doc Mode'))
+        ?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(cmp.slot()?.id).toBe('plugin:p1:Doc Mode');
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(navigateByUrl).not.toHaveBeenCalled();
     });
   });
 });
