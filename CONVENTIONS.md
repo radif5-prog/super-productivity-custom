@@ -19,7 +19,7 @@
 
 ```scss
 :host {
-  flex-direction: row !important;   // ради горизонтального скролла колонок
+  flex-direction: row !important; // ради горизонтального скролла колонок
 }
 
 // ЛОМАЕТСЯ: column проигрывает row !important
@@ -83,6 +83,85 @@ Git достучается до GitHub только с SSL-бэкендом `ope
 ```
 git config --local http.sslBackend openssl
 ```
+
+### Симлинки в индексе Windows не показывает — проверять перед push
+
+**Что случилось (2026-12-06).** У `CLAUDE.md` в индексе стоял режим `120000`
+(символическая ссылка), а в блобе лежал **весь файл правил на 18 312 байт**,
+а не имя цели. На Windows это не видно вообще: `core.symlinks=false`, git
+выкладывает блоб обычным файлом, всё работает. На Linux-раннере GitHub
+Actions checkout читает запись буквально — «создать ссылку, имя которой равно
+содержимому файла» — и падает:
+
+```
+Не удалось создать символическую ссылку CLAUDE.md: Слишком длинное имя файла
+The process '/usr/bin/git' failed with exit code 1
+```
+
+Из-за этого не запускалась **ни одна** сборка Android на форке: падал первый
+же шаг `Checkout sources`, за 9 секунд, до `npm i`.
+
+**Проверка перед push** — все симлинки в индексе и их цели:
+
+```powershell
+git ls-files -s | Select-String '^120000'
+```
+
+Здоровый симлинк имеет крошечный блоб (7-10 байт: имя цели, например
+`AGENTS.md`). Если размер блоба большой — это испорченная ссылка, содержимое
+угодило в неё вместо цели.
+
+**Проверить размер конкретного файла:**
+
+```powershell
+git ls-tree -l HEAD CLAUDE.md    # 120000 + большой размер = ловушка
+```
+
+**Починить, не меняя содержимого** (режим `120000` -> `100644`, тот же блоб):
+
+```powershell
+git update-index --cacheinfo 100644,<blob-sha>,CLAUDE.md
+git commit -m "fix: CLAUDE.md is a regular file, not a symlink"
+```
+
+`<blob-sha>` берётся из `git rev-parse HEAD:CLAUDE.md` — он не меняется.
+Содержимое файла на диске при этом не трогается.
+
+**Вывод для правил:** любой файл, который читают и Windows, и Linux-CI,
+должен быть обычным файлом (`100644`). Ссылки годятся только для коротких
+целей вроде `e2e/CLAUDE.md -> AGENTS.md`.
+
+## GitHub Actions на форке
+
+Форк — `github.com/radif5-prog/super-productivity-custom`, upstream —
+`johannesjo/super-productivity`. Особенности:
+
+- **Workflow Иоганна `build-android.yml` на форке не работает.** Он рассчитан
+  на публикацию релиза: ждёт GitHub Release, льёт в Play `internal` и в
+  Play Console (нужны `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` и др.). Плюс его
+  `Checkout sources` шёл с `fetch-depth: 0` + `filter: blob:none` и падал на
+  симлинке `CLAUDE.md` (см. выше).
+- **Для APK использовать `android-debug-fork.yml`** — свой, только сборка и
+  артефакт: checkout `fetch-depth: 1`, Node из `.nvmrc`, Java 21, Android SDK
+  (`platforms;android-36`, `build-tools;35.0.0`), `npm i`,
+  `buildFrontend:prodWeb`, `cap sync android`, `assemblePlayDebug`,
+  `upload-artifact`. Запуск: Actions -> «Android debug APK (fork)» ->
+  Run workflow -> ветка `master`.
+- **Release-вариант APK на форке не соберётся:** `android/app/build.gradle`
+  читает подпись из `keystore.jks` (в `.gitignore`) и переменных
+  `RELEASE_KEYSTORE_PASSWORD` / `RELEASE_KEYSTORE_ALIAS` / `RELEASE_KEY_PASSWORD`.
+  Годится только `assemblePlayDebug`; он подписан одноразовым debug-ключом,
+  поэтому установка требует сноса предыдущей версии — **сначала экспорт
+  данных** (`Settings -> Sync & backup -> Export`).
+- Предупреждения `Node.js 20 устарел` и `setup-java@v4 устарел` — шум
+  деприкации экшенов, а не ошибка. Angular собирается на Node из `.nvmrc`.
+  Обновлять экшены на `@v5` не обязательно, пока прогон зелёный.
+
+### Push на форк
+
+`pre-push` гоняет `test:affected` и `packages:test` и падает без правильного
+Node и `CHROME_BIN`, поэтому push идёт `--no-verify` **после** того, как
+проверки прогнаны руками. См. «Не выключать проверки при push без причины».
 
 ## Запоминать откаты
 
