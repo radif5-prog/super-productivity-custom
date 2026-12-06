@@ -77,12 +77,49 @@ const main = () => {
   console.log(`РЕАЛЬНЫЙ КОНФЛИКТ ${dirty.length} файлов`);
   console.log('');
   if (dirty.length) {
-    console.log('Файлы, где наши строки поверх его:');
-    for (const f of dirty) {
-      const stat = git('diff', '--numstat', base, 'HEAD', '--', f)[0] || '';
-      const [add, del] = stat.split('\t');
-      console.log(`  +${add} -${del}  ${f}`);
+    // Two numbers per file, because one misleads. "Наше" is what this fork
+    // changed since the shared base; "его" is what the release changed. The
+    // difference between the two trees alone cannot tell them apart: a file
+    // reading +189 -325 against the release may be 325 of our own deletions
+    // with three of his lines on top — which is most of this fork's header.
+    // Risk is high only where BOTH sides moved a lot.
+    const stat = (from, to, f) => {
+      const line = git('diff', '--numstat', from, to, '--', f)[0] || '';
+      const [add, del] = line.split('\t');
+      return [Number(add) || 0, Number(del) || 0];
+    };
+    const rows = dirty.map((f) => {
+      const [mineAdd, mineDel] = stat('v20.0.0', 'HEAD', f);
+      const [hisAdd, hisDel] = stat('v20.0.0', base, f);
+      return {
+        f,
+        mineAdd,
+        mineDel,
+        hisAdd,
+        hisDel,
+        both: mineAdd + mineDel && hisAdd + hisDel,
+      };
+    });
+    rows.sort(
+      (a, b) => b.both - a.both || b.mineAdd + b.mineDel - (a.mineAdd + a.mineDel),
+    );
+
+    console.log('  наше (v20.0.0..HEAD)   его (v20.0.0..' + base + ')   файл');
+    for (const r of rows) {
+      const tag = r.both ? 'ОБА ' : '    ';
+      console.log(
+        `  ${tag}+${r.mineAdd} -${r.mineDel}`.padEnd(24) +
+          `+${r.hisAdd} -${r.hisDel}`.padEnd(20) +
+          r.f,
+      );
     }
+    const bothMoved = rows.filter((r) => r.both).length;
+    console.log('');
+    console.log(
+      `${bothMoved} файлов двигали ОБА (строка начинается с ОБА) — там и риск.`,
+    );
+    console.log('В остальных двигалась одна сторона: либо весь код наш, и он');
+    console.log('добавил пару строк сверху, либо наоборот — решение мелкое.');
   }
   console.log('');
   console.log('Перед слиянием проверь те же файлы на его стороне:');
