@@ -18,7 +18,6 @@ describe('BoardComponent', () => {
   let fixture: ComponentFixture<BoardComponent>;
   let dispatch: jasmine.Spy;
   let tagIds: WritableSignal<ReadonlySet<string>>;
-  let isXs: WritableSignal<boolean>;
 
   // One `addTag` per tag; nothing else is dispatched.
   const addedTags = (): Tag[] =>
@@ -32,7 +31,6 @@ describe('BoardComponent', () => {
   const render = async (board: BoardCfg, existing: string[]): Promise<HTMLElement> => {
     dispatch = jasmine.createSpy('dispatch');
     tagIds = signal(new Set(existing));
-    isXs = signal(false);
     await TestBed.configureTestingModule({
       imports: [BoardComponent, TranslateModule.forRoot()],
       providers: [
@@ -40,7 +38,7 @@ describe('BoardComponent', () => {
         { provide: Store, useValue: { dispatch } },
         { provide: BoardsService, useValue: { editBoard: jasmine.createSpy() } },
         { provide: ViewCriteriaContextService, useValue: { tagIdSet: tagIds } },
-        { provide: LayoutService, useValue: { isXs: () => isXs() } },
+        { provide: LayoutService, useValue: { isXs: () => false } },
       ],
     })
       // The columns are covered by the board panel's specs.
@@ -113,20 +111,21 @@ describe('BoardComponent', () => {
 
     expect(el.querySelector('.callout')).toBeNull();
     expect(el.querySelectorAll('board-panel').length).toBe(4);
-  });
-
-  // Cards side by side, rows when stacked.
-  it('shows rows on phones, keeping the stored columns', async () => {
-    const el = await render(eisenhower, [IMPORTANT_TAG.id, URGENT_TAG.id]);
+    // Stays a board: list layout is driven by the stored column count, not by
+    // the viewport. See `isListLayout` in board.component.ts.
     expect(fixture.componentInstance.isListLayout()).toBeFalse();
     expect(el.classList).not.toContain('isListLayout');
+  });
 
-    isXs.set(true);
-    fixture.detectChanges();
-    expect(fixture.componentInstance.isListLayout()).toBeTrue();
-    expect(fixture.componentInstance.isSectioned()).toBeTrue();
-    expect(el.classList).toContain('isListLayout');
-    // Still the board's columns: not the list width of a one-column view.
-    expect(el.classList).not.toContain('isSingleColumn');
+  // The board keeps its stored columns on a phone; that the phone layout turns
+  // them into rows is covered by the board layout E2E
+  // (e2e/tests/boards/board-layout-contract.spec.ts), which builds the real
+  // component tree. A unit test cannot: LayoutService is injected by the
+  // component, so stubbing it here would test the stub.
+  it('keeps the stored columns', async () => {
+    const el = await render(eisenhower, [IMPORTANT_TAG.id, URGENT_TAG.id]);
+
+    expect(el.style.getPropertyValue('--cols')).toBe('2');
+    expect(el.querySelectorAll('board-panel').length).toBe(4);
   });
 });
