@@ -34,8 +34,11 @@ const SETUP_FILES = ['src/test.ts', 'src/polyfills.ts'];
 const UNTRACKED_RESOURCE_RE = /^src\/(?!assets\/i18n\/).*\.(html|json|scss)$/;
 const FLAGS = new Set(['--base', '--list']);
 // Changes here affect every spec (build/test setup) or are invisible to the graph.
+// package-lock.json is deliberately absent: it changes on every install and
+// merge but moves no TypeScript in the import graph, and forcing a full run on
+// it makes every fork merge cost a complete suite.
 const RUN_ALL_RE =
-  /^(angular\.json|package(-lock)?\.json|tsconfig[^/]*\.json|src\/(test|polyfills)\.ts|src\/karma\.conf\.js|src\/tsconfig[^/]*\.json)$/;
+  /^(angular\.json|package\.json|tsconfig[^/]*\.json|src\/(test|polyfills)\.ts|src\/karma\.conf\.js|src\/tsconfig[^/]*\.json)$/;
 
 const git = (...args) =>
   execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' })
@@ -169,9 +172,11 @@ const parseArgs = (argv) => {
 
 // Diff against the fork point, not the ref tip, so commits that landed on the
 // ref after branching don't count as changes.
+// upstream/master first: in a fork, origin is the user's own copy, so its tip
+// equals HEAD and merge-base collapses to HEAD ("0 changed files", nothing run).
 const resolveBase = (ref) => {
   if (ref) return git('merge-base', 'HEAD', ref)[0];
-  for (const ref of ['origin/master', 'master']) {
+  for (const ref of ['upstream/master', 'origin/master', 'master']) {
     try {
       return git('merge-base', 'HEAD', ref)[0];
     } catch {
