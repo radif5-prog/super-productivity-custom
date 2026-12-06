@@ -28,6 +28,8 @@ import { selectTaskEntities } from '../tasks/store/task.selectors';
 import { selectAllProjectColorsAndTitles } from '../project/store/project.selectors';
 import { mapArchiveToWorklog } from '../worklog/util/map-archive-to-worklog';
 import { DateService } from '../../core/date/date.service';
+import { DateTimeFormatService } from '../../core/date-time-format/date-time-format.service';
+import { DateTimeLocales } from '../../core/locale.constants';
 import { TaskSharedActions } from '../../root-store/meta/task-shared.actions';
 import { DialogWorklogExportComponent } from '../worklog/dialog-worklog-export/dialog-worklog-export.component';
 
@@ -117,6 +119,17 @@ describe('HistoryComponent', () => {
         { provide: WorkContextService, useValue: {} },
         { provide: SimpleCounterService, useValue: { enabledSimpleCounters$: of([]) } },
         { provide: WorklogService, useValue: worklogServiceSpy },
+        // Weekday/month labels are rendered through textLocale(); the real
+        // service resolves it from the browser locale and the UI language,
+        // which would make these assertions depend on the machine's locale
+        // (e.g. a Russian system renders "Mon 31. август"). Pin the locale.
+        {
+          provide: DateTimeFormatService,
+          useValue: {
+            currentLocale: () => DateTimeLocales.en_gb,
+            textLocale: () => DateTimeLocales.en_gb,
+          },
+        },
       ],
     }).compileComponents();
 

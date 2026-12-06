@@ -182,6 +182,9 @@ describe('TaskService', () => {
   });
 
   describe('setSelectedId', () => {
+    // setSelectedId always passes isSkipToggle explicitly (the reducer reads it
+    // to decide whether to re-open the panel), so the dispatched action carries
+    // `false` rather than leaving the flag out.
     it('should dispatch setSelectedTask with default panel', () => {
       service.setSelectedId('task-1');
 
@@ -189,6 +192,7 @@ describe('TaskService', () => {
         setSelectedTask({
           id: 'task-1',
           taskDetailTargetPanel: TaskDetailTargetPanel.Default,
+          isSkipToggle: false,
         }),
       );
     });
@@ -200,6 +204,7 @@ describe('TaskService', () => {
         setSelectedTask({
           id: 'task-1',
           taskDetailTargetPanel: TaskDetailTargetPanel.Attachments,
+          isSkipToggle: false,
         }),
       );
     });
@@ -211,6 +216,7 @@ describe('TaskService', () => {
         setSelectedTask({
           id: null,
           taskDetailTargetPanel: TaskDetailTargetPanel.Default,
+          isSkipToggle: false,
         }),
       );
     });
