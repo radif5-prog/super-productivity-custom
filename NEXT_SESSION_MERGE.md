@@ -150,4 +150,5 @@ $env:CHROME_BIN = "C:\Program Files\Google\Chrome\Application\chrome.exe"
   `task-detail-panel.component.spec.ts` — падают и на чистом `master`.
 - `CHROME_BIN` не прописан постоянно (нужен для karma):
   `C:\Program Files\Google\Chrome\Application\chrome.exe`.
-- PR не оформлен, коммиты локальные, push не делался.
+- PR в upstream не оформлен. Коммиты запушены на форк 2026-12-06
+  (`origin/master` = `3b61ad7958`).

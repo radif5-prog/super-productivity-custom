@@ -102,7 +102,10 @@ tools/check-css-vars.js` после любых правок SCSS.
   обоих случаях), хост отличается на ~5px из-за chrome списка (border-top,
   margin строки, sticky) — это не баг. Что проверять: `IS_TOUCH_PRIMARY` и меню
   `⋮`, высота «чип + название» на 390px, скриншоты до/после.
-- **PR не оформлен, коммиты локальные.** Push не делался.
+- **PR не оформлен в upstream.** Коммиты **запушены на форк** 2026-12-06
+  (`origin/master` = `3b61ad7958`); PR Иоганну не создавался и, вероятно, не
+  нужен — это личный форк. Push идёт `git push origin master --no-verify`
+  (pre-push падает без Node/`CHROME_BIN`), см. `CONVENTIONS.md`.
 - Архив изменения OpenSpec (`openspec archive ticks-task-panel-parity`) — после
   ревью.
 
