@@ -1,0 +1,89 @@
+# A stripped-down, fork-only Android APK build.
+#
+# Why this exists on top of upstream's `build-android.yml`:
+#
+# 1. Upstream's `Checkout sources` step fails on this fork immediately after
+#    "branch 'master' set up to track 'origin/master'" with
+#    "The process '/usr/bin/git' failed with exit code 1". The step uses
+#    `fetch-depth: 0` plus `filter: blob:none`, which resolves the whole
+#    23k-commit history and every tag/branch. This workflow asks for exactly
+#    one commit and nothing else, so a checkout failure here can only have a
+#    genuinely different cause.
+# 2. Upstream's flow is aimed at releasing: it waits for a GitHub Release,
+#    uploads to the Play `internal` track and pushes to the Play Console.
+#    None of that can work without repo secrets, and none of it is wanted for
+#    a personal debug APK.
+#
+# What it produces: `app-play-debug.apk` as a downloadable artifact. The debug
+# flavor is signed with the throwaway Gradle debug key, so installing it means
+# uninstalling the previous build first (export your data before you do).
+
+name: Android debug APK (fork)
+
+on:
+  workflow_dispatch:
+
+# One run at a time per ref; a new manual run replaces a queued one.
+concurrency:
+  group: android-debug-fork-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+        with:
+          # Only the commit that triggered the run: no history, no tags, no
+          # other branches, no blob filter. This is the whole point.
+          fetch-depth: 1
+          fetch-tags: false
+          filter: ''
+          # A manual `workflow_dispatch` can target any ref; build that one.
+          ref: ${{ github.ref }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup android-sdk
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+
+      # The repo installs some deps from git+https, which needs auth rewriting.
+      - name: Reconfigure git to use HTTP authentication
+        run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+
+      - name: Install npm packages
+        run: npm i
+
+      - name: Build web app for Capacitor
+        run: npm run buildFrontend:prodWeb
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Build play debug APK
+        run: cd android && ./gradlew assemblePlayDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-play-debug
+          path: android/app/build/outputs/apk/play/debug/app-play-debug.apk
+          if-no-files-found: error
+          retention-days: 30
